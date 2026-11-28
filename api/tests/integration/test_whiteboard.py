@@ -114,3 +114,22 @@ async def test_board_is_frozen_as_evidence_during_a_dispute(flow: Flow) -> None:
         assert r.status_code == 409 and r.json()["code"] == "invalid_state", r.text
     r = await flow.client.get(path(flow), headers=flow.student.h)
     assert r.json()["scene"] == SCENE and r.json()["version"] == 1
+
+
+async def test_since_skips_the_scene_until_something_changes(
+    flow: Flow, make_user: UserFactory
+) -> None:
+    await flow.to("paid")
+    put = {"scene": SCENE, "base_version": 0}
+    assert (await flow.client.put(path(flow), headers=flow.student.h, json=put)).status_code == 200
+    # Already up to date: version only, no scene (images are not re-sent on every check).
+    r = await flow.client.get(path(flow) + "?since=1", headers=flow.tutor.h)
+    assert r.status_code == 200, r.text
+    assert r.json()["version"] == 1 and r.json()["scene"] is None
+    # Behind: the full scene comes back.
+    r = await flow.client.get(path(flow) + "?since=0", headers=flow.tutor.h)
+    assert r.json()["version"] == 1 and r.json()["scene"] == SCENE
+    # Outsiders still get nothing, with or without since.
+    other = await make_user("tutor")
+    r = await flow.client.get(path(flow) + "?since=1", headers=other.h)
+    assert 400 <= r.status_code < 500

@@ -842,7 +842,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Whiteboard */
+        /**
+         * Get Whiteboard
+         * @description `since`: the version the caller already has. If nothing is newer the scene is left out,
+         *     so the open board can check for the other side's changes often without re-downloading
+         *     every image each time.
+         */
         get: operations["get_whiteboard_tasks__task_id__whiteboard_get"];
         /** Put Whiteboard */
         put: operations["put_whiteboard_tasks__task_id__whiteboard_put"];
@@ -3452,7 +3457,9 @@ export interface operations {
     };
     get_whiteboard_tasks__task_id__whiteboard_get: {
         parameters: {
-            query?: never;
+            query?: {
+                since?: number | null;
+            };
             header?: never;
             path: {
                 task_id: string;

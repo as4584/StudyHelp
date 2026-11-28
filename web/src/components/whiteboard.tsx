@@ -25,8 +25,16 @@ const Excalidraw = dynamic(async () => (await import("@excalidraw/excalidraw")).
 
 const TOPIC = "whiteboard";
 const SAVE_DELAY_MS = 1200;
-const POLL_MS = 5000;
+// Checks are cheap (the API leaves the scene out when nothing changed), so poll briskly while the
+// tab is visible; this is how changes arrive outside a call, and how big images arrive in one.
+const POLL_MS = 2000;
+const RETRY_MS = 5000;
 const MAX_LIVE_BYTES = 60_000; // bigger changes reach the other side through the saved copy
+
+type LiveMsg = { elements?: Elements; files?: BinaryFiles; saved?: number };
+
+/** File ids that image elements in this list point at. */
+const fileIdsOf = (els: Elements) => els.flatMap((e) => (e.type === "image" && e.fileId ? [e.fileId as string] : []));
 
 /** Union by element id; the higher Excalidraw `version` wins (ties keep ours). */
 function merge(ours: Elements, theirs: Elements): ExcalidrawElement[] {
@@ -63,16 +71,32 @@ export function WhiteboardDialog({
   const version = useRef(0);
   const lastSig = useRef("");
   const sent = useRef(new Map<string, number>()); // element id -> version already broadcast
+  const sentFiles = useRef(new Set<string>()); // image file ids the other side already has
+  const urgent = useRef(false); // a new image is waiting: save now and tell the other side
   const dirty = useRef(false);
   const applying = useRef(false);
   const failed = useRef(false); // last save didn't reach the API (offline, server blip)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const received = useRef(new Set<string>()); // image file ids that arrived from the other side
+  const roomRef = useRef(room); // read inside save() without re-creating it when the call starts
+  useEffect(() => {
+    roomRef.current = room;
+  }, [room]);
 
   const apply = useCallback((theirs: Elements, files?: BinaryFiles) => {
     const ex = excal.current;
     if (!ex) return;
-    if (files) ex.addFiles(Object.values(files));
+    if (files) {
+      ex.addFiles(Object.values(files));
+      for (const id of Object.keys(files)) {
+        sentFiles.current.add(id);
+        received.current.add(id);
+      }
+      // For tests and debugging: how many images have arrived from the other side.
+      dialogRef.current?.setAttribute("data-received-images", String(received.current.size));
+    }
     const next = merge(ex.getSceneElementsIncludingDeleted(), theirs);
     for (const e of theirs) sent.current.set(e.id, e.version);
     applying.current = true;
@@ -95,6 +119,13 @@ export function WhiteboardDialog({
       version.current = b.version;
       failed.current = false;
       setError(null);
+      if (urgent.current) {
+        // An image too big for the data channel just saved: tell the other side to fetch it now
+        // instead of waiting for their next check.
+        urgent.current = false;
+        const ping = new TextEncoder().encode(JSON.stringify({ saved: b.version } satisfies LiveMsg));
+        roomRef.current?.localParticipant.publishData(ping, { reliable: true, topic: TOPIC }).catch(() => undefined);
+      }
       setStatus(dirty.current ? "saving" : "saved");
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.code !== "version_conflict") {
@@ -123,6 +154,20 @@ export function WhiteboardDialog({
     }
   }, [taskId, apply]);
 
+  // Fetch the saved board if it is newer than ours (the scene only comes back when it is).
+  const pull = useCallback(async () => {
+    if (dirty.current) return;
+    const b = await api<Board>(`/tasks/${taskId}/whiteboard?since=${version.current}`).catch(() => null);
+    if (!b) return;
+    frozen.current = !!b.read_only;
+    setReadOnly(!!b.read_only);
+    if (b.version > version.current && b.scene && !dirty.current) {
+      const s = b.scene as Scene;
+      apply(s.elements ?? [], s.files);
+      version.current = b.version;
+    }
+  }, [taskId, apply]);
+
   // Load the saved scene before mounting the canvas.
   useEffect(() => {
     let live = true;
@@ -135,6 +180,7 @@ export function WhiteboardDialog({
         const s = (b.scene ?? {}) as Scene;
         lastSig.current = signature(s.elements ?? []);
         for (const e of s.elements ?? []) sent.current.set(e.id, e.version);
+        for (const id of Object.keys(s.files ?? {})) sentFiles.current.add(id);
         setInitial(s);
       })
       .catch(() => live && setError("This whiteboard isn't available to you."));
@@ -149,8 +195,9 @@ export function WhiteboardDialog({
     const onData = (payload: Uint8Array, _p?: RemoteParticipant, _k?: unknown, topic?: string) => {
       if (topic !== TOPIC) return;
       try {
-        const msg = JSON.parse(new TextDecoder().decode(payload)) as { elements?: Elements };
-        if (Array.isArray(msg.elements)) apply(msg.elements);
+        const msg = JSON.parse(new TextDecoder().decode(payload)) as LiveMsg;
+        if (Array.isArray(msg.elements)) apply(msg.elements, msg.files);
+        if (typeof msg.saved === "number" && msg.saved > version.current) void pull();
       } catch {
         // Not ours or truncated: the saved copy will catch us up.
       }
@@ -159,26 +206,25 @@ export function WhiteboardDialog({
     return () => {
       room.off("dataReceived", onData);
     };
-  }, [room, apply]);
+  }, [room, apply, pull]);
 
   // Pick up the other side's saves (outside a call this is the only way they arrive).
   useEffect(() => {
     if (!initial) return;
-    const t = setInterval(async () => {
-      if (dirty.current || document.hidden) return;
-      const b = await api<Board>(`/tasks/${taskId}/whiteboard`).catch(() => null);
-      if (b) {
-        frozen.current = !!b.read_only;
-        setReadOnly(!!b.read_only);
-      }
-      if (b && b.version > version.current && !dirty.current) {
-        const s = (b.scene ?? {}) as Scene;
-        apply(s.elements ?? [], s.files);
-        version.current = b.version;
-      }
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [initial, taskId, apply]);
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      await pull();
+      busy = false;
+    };
+    const t = setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [initial, pull]);
 
   // Reload or tab close inside the save delay: React never unmounts, so the close-time flush
   // doesn't run. Send the pending scene with a keepalive request (needs the token in hand).
@@ -209,7 +255,7 @@ export function WhiteboardDialog({
       if (failed.current && dirty.current && navigator.onLine) void save();
     };
     window.addEventListener("online", retry);
-    const t = setInterval(retry, POLL_MS);
+    const t = setInterval(retry, RETRY_MS);
     return () => {
       window.removeEventListener("online", retry);
       clearInterval(t);
@@ -235,16 +281,33 @@ export function WhiteboardDialog({
     lastSig.current = sig;
     const changed = els.filter((e) => sent.current.get(e.id) !== e.version);
     for (const e of changed) sent.current.set(e.id, e.version);
+    // Images: send the file with the element that shows it. Excalidraw may add the element a
+    // moment before its file; it bumps the element again once the file is in, so we retry then.
+    const all = excal.current?.getFiles() ?? {};
+    const newFiles: BinaryFiles = {};
+    for (const id of fileIdsOf(changed)) if (!sentFiles.current.has(id) && all[id]) newFiles[id] = all[id];
+    const hasNewFiles = Object.keys(newFiles).length > 0;
+    let delivered = false;
     if (room && changed.length) {
-      const bytes = new TextEncoder().encode(JSON.stringify({ elements: changed }));
+      const msg: LiveMsg = hasNewFiles ? { elements: changed, files: newFiles } : { elements: changed };
+      let bytes = new TextEncoder().encode(JSON.stringify(msg));
+      if (bytes.length > MAX_LIVE_BYTES && hasNewFiles) {
+        // Too big to go live: send the strokes now, the image through an immediate save.
+        bytes = new TextEncoder().encode(JSON.stringify({ elements: changed }));
+      } else delivered = hasNewFiles;
       if (bytes.length <= MAX_LIVE_BYTES) {
         room.localParticipant.publishData(bytes, { reliable: true, topic: TOPIC }).catch(() => undefined);
       }
     }
+    for (const id of Object.keys(newFiles)) sentFiles.current.add(id);
     dirty.current = true;
     setStatus("saving");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+    if (hasNewFiles && !delivered) {
+      // The other side only gets this image from the saved copy: save straight away.
+      urgent.current = true;
+      void save();
+    } else timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
   };
 
   const exportPng = async () => {
@@ -267,6 +330,7 @@ export function WhiteboardDialog({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Shared whiteboard"

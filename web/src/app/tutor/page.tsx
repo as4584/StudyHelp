@@ -27,6 +27,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { api, LANGUAGES, LEVELS, money, type PaymentState, type Schemas, type Task } from "@/lib/api";
+import { useOnUnreadChange } from "@/lib/unread";
 import { accentFor } from "@/lib/subjects";
 import { uploadToSignedUrl } from "@/lib/upload";
 import { useToast } from "@/components/toast";
@@ -71,6 +72,10 @@ export default function TutorDesk() {
   useEffect(() => {
     if (me) void load();
   }, [me, load]);
+  // New messages: refresh just your sessions so each card's unread count catches up.
+  useOnUnreadChange(() => {
+    api<Task[]>("/tasks?scope=mine").then(setMine, () => {});
+  });
 
   const earnings = useMemo(() => {
     const ps = Object.values(payState);

@@ -47,9 +47,20 @@ def _out(wb: TaskWhiteboard | None, read_only: bool = False) -> WhiteboardOut:
 
 
 @router.get("/{task_id}/whiteboard", response_model=WhiteboardOut)
-async def get_whiteboard(task_id: uuid.UUID, user: UserDep, session: SessionDep) -> WhiteboardOut:
+async def get_whiteboard(
+    task_id: uuid.UUID, user: UserDep, session: SessionDep, since: int | None = None
+) -> WhiteboardOut:
+    """`since`: the version the caller already has. If nothing is newer the scene is left out,
+    so the open board can check for the other side's changes often without re-downloading
+    every image each time."""
     task = await _task(session, user, task_id, lock=False)
-    return _out(await session.get(TaskWhiteboard, task.id), task.status in FROZEN)
+    wb = await session.get(TaskWhiteboard, task.id)
+    read_only = task.status in FROZEN
+    if wb is not None and since is not None and wb.version <= since:
+        return WhiteboardOut(
+            scene=None, version=wb.version, updated_at=wb.updated_at, read_only=read_only
+        )
+    return _out(wb, read_only)
 
 
 @router.put(
