@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.errors import Forbidden, InvalidState, NotFound
 from app.models.entities import Dispute, Payment, Profile, Task, Tip, Transfer, TutorProfile
 from app.providers.payments.base import PaymentGateway
-from app.services import payments
+from app.services import notifications, payments
 from app.services.audit import audit
 
 
@@ -96,6 +96,22 @@ async def resolve_dispute(
         entity_id=dispute.id,
         metadata={"task_id": str(task.id)},
     )
+    outcome = "release" if dispute.status == "resolved_release" else "refund"
+    for party in (task.student_id, task.hired_tutor_id):
+        if party is None:
+            continue
+        who = await session.get(Profile, party)
+        await notifications.notify(
+            session,
+            user_id=party,
+            kind="dispute_resolved",
+            dedupe_key=f"dispute_resolved:{dispute.id}:{party}",
+            params=notifications.params(
+                name=notifications.outcome_text(outcome, who.preferred_language if who else None),
+                title=task.title,
+            ),
+            link_path=f"/tasks/{task.id}",
+        )
     await session.commit()
     return dispute
 

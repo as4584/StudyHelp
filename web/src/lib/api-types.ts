@@ -356,6 +356,24 @@ export interface paths {
         patch: operations["patch_me_me_patch"];
         trace?: never;
     };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_me_notifications_get"];
+        /** Set Preferences */
+        put: operations["set_preferences_me_notifications_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/onboard": {
         parameters: {
             query?: never;
@@ -432,6 +450,26 @@ export interface paths {
         get: operations["my_unread_me_unread_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description No sign-in needed: the signed token in the email is the proof.
+         */
+        post: operations["unsubscribe_notifications_unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1329,6 +1367,28 @@ export interface components {
             /** Translations */
             translations: components["schemas"]["TranslationOut"][];
         };
+        /** NotificationPrefOut */
+        NotificationPrefOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved";
+        };
+        /** NotificationPrefsIn */
+        NotificationPrefsIn: {
+            /** Enabled */
+            enabled: {
+                [key: string]: boolean;
+            };
+        };
+        /** NotificationPrefsOut */
+        NotificationPrefsOut: {
+            /** Items */
+            items: components["schemas"]["NotificationPrefOut"][];
+        };
         /** OnboardIn */
         OnboardIn: {
             /** Bot Token */
@@ -1813,6 +1873,16 @@ export interface components {
         UnreadOut: {
             /** Count */
             count: number;
+        };
+        /** UnsubscribeIn */
+        UnsubscribeIn: {
+            /** Token */
+            token: string;
+        };
+        /** UnsubscribeOut */
+        UnsubscribeOut: {
+            /** Kind */
+            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved") | "all";
         };
         /** UploadIn */
         UploadIn: {
@@ -2539,6 +2609,59 @@ export interface operations {
             };
         };
     };
+    get_preferences_me_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
+            };
+        };
+    };
+    set_preferences_me_notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPrefsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     onboard_me_onboard_post: {
         parameters: {
             query?: never;
@@ -2654,6 +2777,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+        };
+    };
+    unsubscribe_notifications_unsubscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

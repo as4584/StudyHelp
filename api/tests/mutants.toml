@@ -306,3 +306,40 @@ file = "app/services/extract.py"
 old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
+
+# ---------------------------------------------------------------- email notifications
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if not hmac.compare_digest(sig, _sig(payload)):"
+new = "if False:"
+why = "unsubscribe links must carry a valid signature"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "return ALL not in off and kind not in off"
+new = "return ALL not in off"
+why = "a switched-off email type is never queued"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "    if recent:\n        return False"
+new = "    if False:\n        return False"
+why = "at most one chat email per conversation per window"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if last_read is not None and last_read >= row.created_at:"
+new = "if False:"
+why = "no chat email once the person has read the chat"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if row.attempts >= MAX_ATTEMPTS:"
+new = "if row.attempts > MAX_ATTEMPTS:"
+why = "sending gives up after MAX_ATTEMPTS"
+
+[[mutant]]
+file = "app/routers/notifications.py"
+old = 'if not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):'
+new = "if False:"
+why = "the cron endpoint requires its secret"

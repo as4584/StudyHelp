@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import CurrentUser
 from app.core.errors import Conflict, Forbidden, InvalidState, NotFound
 from app.models.entities import Bid, Conversation, Dispute, Profile, Review, Task, TutorProfile
-from app.services import policies, rate_limits
+from app.services import notifications, policies, rate_limits
 from app.services.audit import audit
 from app.services.state import ensure_transition
 
@@ -118,10 +118,23 @@ async def place_bid(
     bid = Bid(task_id=task.id, tutor_id=tutor.id, amount_cents=amount_cents, message=message)
     session.add(bid)
     try:
-        await session.commit()
+        await session.flush()
     except IntegrityError as exc:
         await session.rollback()
         raise Conflict("you have already bid on this task") from exc
+    await notifications.notify(
+        session,
+        user_id=task.student_id,
+        kind="offer_received",
+        dedupe_key=f"offer:{task.id}:{tutor.id}",
+        params=notifications.params(
+            name=tutor.profile.display_name,
+            title=task.title,
+            amount=notifications.money(amount_cents),
+        ),
+        link_path=f"/tasks/{task.id}",
+    )
+    await session.commit()
     return bid
 
 
@@ -168,6 +181,14 @@ async def hire(
     task.hired_tutor_id = bid.tutor_id
     task.accepted_bid_id = bid.id
     session.add(Conversation(task_id=task.id, student_id=task.student_id, tutor_id=bid.tutor_id))
+    await notifications.notify(
+        session,
+        user_id=bid.tutor_id,
+        kind="hired",
+        dedupe_key=f"hired:{task.id}",
+        params=notifications.params(name=student.profile.display_name, title=task.title),
+        link_path=f"/tasks/{task.id}#chat",
+    )
     await session.commit()
     return task
 
@@ -189,6 +210,14 @@ async def deliver(session: AsyncSession, tutor: CurrentUser, task_id: uuid.UUID,
     ensure_transition(task.status, "delivered")
     task.status = "delivered"
     task.delivery_note = note
+    await notifications.notify(
+        session,
+        user_id=task.student_id,
+        kind="task_delivered",
+        dedupe_key=f"delivered:{task.id}",
+        params=notifications.params(name=tutor.profile.display_name, title=task.title),
+        link_path=f"/tasks/{task.id}",
+    )
     await session.commit()
     return task
 
@@ -258,12 +287,26 @@ async def open_dispute(
         raise Forbidden("only the student or hired tutor can open a dispute")
     ensure_transition(task.status, "disputed")
     dispute = Dispute(
-        task_id=task.id, opened_by=user.id, reason=reason, prior_task_status=task.status
+        id=uuid.uuid4(),  # set now: it keys the dispute's email
+        task_id=task.id,
+        opened_by=user.id,
+        reason=reason,
+        prior_task_status=task.status,
     )
     task.status = "disputed"
     session.add(dispute)
     audit(session, actor=user.id, action="dispute.opened", entity_type="task", entity_id=task.id)
+    other = task.hired_tutor_id if user.id == task.student_id else task.student_id
     try:
+        if other is not None:  # inside the try: its queries flush the dispute row
+            await notifications.notify(
+                session,
+                user_id=other,
+                kind="dispute_opened",
+                dedupe_key=f"dispute_opened:{dispute.id}",
+                params=notifications.params(name=user.profile.display_name, title=task.title),
+                link_path=f"/tasks/{task.id}",
+            )
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()

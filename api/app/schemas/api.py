@@ -528,3 +528,40 @@ class HealthOut(BaseModel):
     git_sha: str
     environment: str
     providers: dict[str, str]
+
+
+# ---------------------------------------------------------------- email notifications
+
+NotificationKind = Literal[
+    "offer_received",
+    "hired",
+    "payment_received",
+    "new_message",
+    "task_delivered",
+    "dispute_opened",
+    "dispute_resolved",
+]
+
+
+class NotificationPrefOut(BaseModel):
+    kind: NotificationKind
+    enabled: bool
+
+
+class NotificationPrefsOut(BaseModel):
+    # The emails this person can get (by role), each on or off.
+    items: list[NotificationPrefOut]
+
+
+class NotificationPrefsIn(BaseModel):
+    # Only the kinds listed change; the rest keep their current setting.
+    enabled: dict[NotificationKind, bool]
+
+
+class UnsubscribeIn(BaseModel):
+    token: str = Field(min_length=10, max_length=300)
+
+
+class UnsubscribeOut(BaseModel):
+    # The email type that was turned off, or "all".
+    kind: NotificationKind | Literal["all"]

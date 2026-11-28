@@ -1,0 +1,453 @@
+"""Email notifications for people who are not on the site.
+
+Flow: a service calls `notify(...)` inside the SAME transaction as the event (a bid, a hire, a
+payment...). That writes one `notification_outbox` row, unique per event (`dedupe_key`), so a
+retried request or webhook never emails twice, and a rolled-back event never emails at all.
+After the response is sent, a background task delivers due rows; the cron endpoint retries
+failures and sends delayed chat emails. Sending never blocks or fails the request.
+"""
+
+import base64
+import hashlib
+import hmac
+import html
+import logging
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.models.entities import (
+    ConversationRead,
+    NotificationOutbox,
+    NotificationPreference,
+    Profile,
+)
+from app.observability.logging import event
+from app.providers.email import EmailError, EmailProvider, OutgoingEmail, get_email_provider
+
+log = logging.getLogger("notifications")
+
+# Each kind can be switched off on its own. Roles: who can receive it.
+KINDS: dict[str, tuple[str, ...]] = {
+    "offer_received": ("student",),
+    "hired": ("tutor",),
+    "payment_received": ("tutor",),
+    "new_message": ("student", "tutor"),
+    "task_delivered": ("student",),
+    "dispute_opened": ("student", "tutor"),
+    "dispute_resolved": ("student", "tutor"),
+}
+ALL = "all"
+MAX_ATTEMPTS = 5
+
+# ---------------------------------------------------------------------------- templates
+# English + Spanish; any other preferred language falls back to English.
+# Placeholders: {name} (the other person), {title} (the request), {amount}.
+TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
+    # kind: {lang: (subject, line, button)}
+    "offer_received": {
+        "en": (
+            "{name} sent you an offer",
+            "{name} offered to help with “{title}” for {amount}.",
+            "See the offer",
+        ),
+        "es": (
+            "{name} te envió una oferta",
+            "{name} se ofreció a ayudarte con “{title}” por {amount}.",
+            "Ver la oferta",
+        ),
+    },
+    "hired": {
+        "en": (
+            "You were hired by {name}",
+            "{name} accepted your offer for “{title}”.",
+            "Message {name}",
+        ),
+        "es": (
+            "{name} te contrató",
+            "{name} aceptó tu oferta para “{title}”.",
+            "Escribir a {name}",
+        ),
+    },
+    "payment_received": {
+        "en": (
+            "Payment received for “{title}”",
+            "{name} paid for “{title}”. You'll earn {amount}. You can start the session now.",
+            "Open the session",
+        ),
+        "es": (
+            "Pago recibido para “{title}”",
+            "{name} pagó “{title}”. Recibirás {amount}. Ya puedes empezar la sesión.",
+            "Abrir la sesión",
+        ),
+    },
+    "new_message": {
+        "en": (
+            "New message from {name}",
+            "{name} sent you a message about “{title}”.",
+            "Read and reply",
+        ),
+        "es": (
+            "Nuevo mensaje de {name}",
+            "{name} te envió un mensaje sobre “{title}”.",
+            "Leer y responder",
+        ),
+    },
+    "task_delivered": {
+        "en": (
+            "{name} delivered “{title}”",
+            "{name} delivered the work for “{title}”. Take a look and let them know how it went.",
+            "See the delivery",
+        ),
+        "es": (
+            "{name} entregó “{title}”",
+            "{name} entregó el trabajo de “{title}”. Revísalo y cuéntale qué te pareció.",
+            "Ver la entrega",
+        ),
+    },
+    "dispute_opened": {
+        "en": (
+            "A dispute was opened on “{title}”",
+            "{name} opened a dispute on “{title}”. Our team will review it and get back to you.",
+            "Open the request",
+        ),
+        "es": (
+            "Se abrió una disputa en “{title}”",
+            "{name} abrió una disputa en “{title}”. Nuestro equipo la revisará y te responderá.",
+            "Abrir la solicitud",
+        ),
+    },
+    "dispute_resolved": {
+        "en": (
+            "The dispute on “{title}” was resolved",
+            "Our team resolved the dispute on “{title}”: {name}.",
+            "Open the request",
+        ),
+        "es": (
+            "Se resolvió la disputa en “{title}”",
+            "Nuestro equipo resolvió la disputa en “{title}”: {name}.",
+            "Abrir la solicitud",
+        ),
+    },
+}
+CHROME = {
+    "en": {
+        "hi": "Hi {name},",
+        "manage": "Choose which emails you get",
+        "unsubscribe": "Unsubscribe from these emails",
+        "why": "You're getting this because you have a StudyHelp account.",
+        "release": "the payment was released to the tutor",
+        "refund": "the payment was refunded to the student",
+    },
+    "es": {
+        "hi": "Hola {name}:",
+        "manage": "Elige qué correos recibes",
+        "unsubscribe": "Darte de baja de estos correos",
+        "why": "Recibes este correo porque tienes una cuenta en StudyHelp.",
+        "release": "el pago se liberó al tutor",
+        "refund": "el pago se reembolsó al estudiante",
+    },
+}
+
+
+def _lang(preferred: str | None) -> str:
+    return preferred if preferred in CHROME else "en"
+
+
+def outcome_text(outcome: str, preferred: str | None) -> str:
+    return CHROME[_lang(preferred)][outcome]
+
+
+def money(cents: int) -> str:
+    return f"${cents / 100:,.2f}"
+
+
+def render(
+    kind: str, lang: str, *, recipient: str, params: dict[str, str], link: str, unsubscribe: str
+) -> tuple[str, str, str]:
+    """Return (subject, plain text, html). Every user-supplied value is escaped in the HTML."""
+    lang = _lang(lang)
+    subject_t, line_t, button_t = TEMPLATES[kind][lang]
+    c = CHROME[lang]
+    prefs = f"{get_settings().web_base_url.rstrip('/')}/settings/notifications"
+    plain = {k: " ".join(v.split()) for k, v in params.items()}  # no header/line injection
+    subject = subject_t.format(**plain)[:200]
+    line, button = line_t.format(**plain), button_t.format(**plain)
+    hi = c["hi"].format(name=" ".join(recipient.split()))
+    body = (
+        f"{hi}\n\n{line}\n\n{button}: {link}\n\n—\n{c['why']}\n"
+        f"{c['manage']}: {prefs}\n{c['unsubscribe']}: {unsubscribe}\n"
+    )
+    esc = {k: html.escape(v) for k, v in plain.items()}
+    a = 'style="color:#555"'
+    page = (
+        '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#1a1a1a;'
+        'line-height:1.5;max-width:560px;margin:0 auto;padding:16px">'
+        f"<p>{html.escape(hi)}</p><p>{line_t.format(**esc)}</p>"
+        f'<p><a href="{html.escape(link)}" style="display:inline-block;background:#1a1a1a;'
+        'color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">'
+        f"{button_t.format(**esc)}</a></p>"
+        '<hr style="border:none;border-top:1px solid #ddd">'
+        f'<p style="font-size:12px;color:#555">{html.escape(c["why"])}<br>'
+        f'<a href="{html.escape(prefs)}" {a}>{html.escape(c["manage"])}</a> · '
+        f'<a href="{html.escape(unsubscribe)}" {a}>{html.escape(c["unsubscribe"])}</a></p>'
+        "</body></html>"
+    )
+    return subject, body, page
+
+
+# ------------------------------------------------------------------- unsubscribe tokens
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _sig(payload: str) -> str:
+    key = get_settings().notifications_signing_key.encode()
+    return _b64(hmac.new(key, f"unsubscribe:{payload}".encode(), hashlib.sha256).digest())
+
+
+def make_token(user_id: uuid.UUID, kind: str) -> str:
+    payload = _b64(f"{user_id}:{kind}".encode())
+    return f"{payload}.{_sig(payload)}"
+
+
+def read_token(token: str) -> tuple[uuid.UUID, str] | None:
+    """(user_id, kind) for a genuine token; None for anything forged or malformed."""
+    try:
+        payload, sig = token.split(".", 1)
+        if not hmac.compare_digest(sig, _sig(payload)):
+            return None
+        raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode()
+        uid, kind = raw.split(":", 1)
+        if kind != ALL and kind not in KINDS:
+            return None
+        return uuid.UUID(uid), kind
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def unsubscribe_link(user_id: uuid.UUID, kind: str) -> str:
+    base = get_settings().web_base_url.rstrip("/")
+    return f"{base}/unsubscribe?token={make_token(user_id, kind)}"
+
+
+# ------------------------------------------------------------------------- preferences
+
+
+async def disabled_kinds(session: AsyncSession, user_id: uuid.UUID) -> set[str]:
+    pref = await session.get(NotificationPreference, user_id)
+    return set(pref.disabled) if pref else set()
+
+
+async def set_disabled(session: AsyncSession, user_id: uuid.UUID, disabled: set[str]) -> None:
+    values = sorted(disabled)
+    stmt = pg_insert(NotificationPreference).values(user_id=user_id, disabled=values)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[NotificationPreference.user_id],
+        set_={"disabled": values, "updated_at": func.now()},
+    )
+    await session.execute(stmt)
+
+
+def kinds_for(role: str) -> list[str]:
+    return [k for k, roles in KINDS.items() if role in roles]
+
+
+async def _enabled(session: AsyncSession, user_id: uuid.UUID, kind: str) -> bool:
+    off = await disabled_kinds(session, user_id)
+    return ALL not in off and kind not in off
+
+
+# ------------------------------------------------------------------------------ enqueue
+
+
+def _schedule_delivery(session: AsyncSession) -> None:
+    """Deliver after the response (and so after the event's commit), never during it."""
+    background = session.info.get("background")
+    if background is not None and not session.info.get("delivery_scheduled"):
+        session.info["delivery_scheduled"] = True
+        background.add_task(deliver_due)
+
+
+async def notify(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    kind: str,
+    dedupe_key: str,
+    params: dict[str, str],
+    link_path: str,
+    conversation_id: uuid.UUID | None = None,
+    delay_s: int = 0,
+) -> bool:
+    """Queue one email in the caller's transaction. Returns False when nothing was queued
+    (preference off, no email address, inactive account, or already queued)."""
+    if not await _enabled(session, user_id, kind):
+        return False
+    profile = await session.get(Profile, user_id)
+    if profile is None or not profile.is_active:
+        return False
+    email = await session.scalar(
+        text("select email from auth.users where id = :id"), {"id": user_id}
+    )
+    if not email:
+        return False
+    link = f"{get_settings().web_base_url.rstrip('/')}{link_path}"
+    subject, body, page = render(
+        kind,
+        profile.preferred_language,
+        recipient=profile.display_name,
+        params=params,
+        link=link,
+        unsubscribe=unsubscribe_link(user_id, kind),
+    )
+    stmt = (
+        pg_insert(NotificationOutbox)
+        .values(
+            user_id=user_id,
+            kind=kind,
+            dedupe_key=dedupe_key,
+            conversation_id=conversation_id,
+            to_email=email,
+            subject=subject,
+            text_body=body,
+            html_body=page,
+            send_after=func.now() + timedelta(seconds=delay_s),
+        )
+        .on_conflict_do_nothing(index_elements=["dedupe_key"])
+        .returning(NotificationOutbox.id)
+    )
+    queued = (await session.execute(stmt)).scalar_one_or_none() is not None
+    if queued:
+        _schedule_delivery(session)
+    return queued
+
+
+async def notify_message(
+    session: AsyncSession,
+    *,
+    recipient_id: uuid.UUID,
+    sender_name: str,
+    title: str,
+    task_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> bool:
+    """Chat email, debounced: at most one per conversation per window, sent after a delay and
+    skipped if the person reads the chat in the meantime."""
+    s = get_settings()
+    # Serialize concurrent messages to the same person in the same chat.
+    await session.execute(
+        text("select pg_advisory_xact_lock(hashtext(:k))"),
+        {"k": f"notify:{recipient_id}:{conversation_id}"},
+    )
+    recent = await session.scalar(
+        select(func.count(NotificationOutbox.id)).where(
+            NotificationOutbox.user_id == recipient_id,
+            NotificationOutbox.conversation_id == conversation_id,
+            NotificationOutbox.status != "skipped",
+            NotificationOutbox.created_at
+            > func.now() - timedelta(seconds=s.notify_message_window_s),
+        )
+    )
+    if recent:
+        return False
+    return await notify(
+        session,
+        user_id=recipient_id,
+        kind="new_message",
+        dedupe_key=f"message:{message_id}:{recipient_id}",
+        params={"name": sender_name, "title": title},
+        link_path=f"/tasks/{task_id}#chat",
+        conversation_id=conversation_id,
+        delay_s=s.notify_message_delay_s,
+    )
+
+
+# ----------------------------------------------------------------------------- delivery
+
+
+async def _should_skip(session: AsyncSession, row: NotificationOutbox) -> bool:
+    if not await _enabled(session, row.user_id, row.kind):
+        return True  # switched off or unsubscribed after it was queued
+    if row.conversation_id is not None:
+        last_read = await session.scalar(
+            select(ConversationRead.last_read_at).where(
+                ConversationRead.conversation_id == row.conversation_id,
+                ConversationRead.user_id == row.user_id,
+            )
+        )
+        if last_read is not None and last_read >= row.created_at:
+            return True  # they came back and read it
+    return False
+
+
+async def deliver_due(
+    now: datetime | None = None, provider: EmailProvider | None = None, limit: int = 50
+) -> dict[str, int]:
+    """Send due outbox rows one at a time (row-locked, so parallel runs never double-send)."""
+    provider = provider or get_email_provider()
+    counts = {"sent": 0, "skipped": 0, "retry": 0, "failed": 0}
+    try:
+        async with get_sessionmaker()() as session:
+            for _ in range(limit):
+                at = now or datetime.now(UTC)
+                row = (
+                    await session.execute(
+                        select(NotificationOutbox)
+                        .where(
+                            NotificationOutbox.status == "pending",
+                            NotificationOutbox.send_after <= at,
+                        )
+                        .order_by(NotificationOutbox.send_after)
+                        .limit(1)
+                        .with_for_update(skip_locked=True)
+                    )
+                ).scalar_one_or_none()
+                if row is None:
+                    break
+                if await _should_skip(session, row):
+                    row.status = "skipped"
+                    counts["skipped"] += 1
+                else:
+                    try:
+                        await provider.send(_outgoing(row))
+                        row.status, row.sent_at = "sent", datetime.now(UTC)
+                        counts["sent"] += 1
+                    except EmailError as exc:
+                        row.attempts += 1
+                        row.last_error = str(exc)[:200]
+                        if row.attempts >= MAX_ATTEMPTS:
+                            row.status = "failed"
+                            counts["failed"] += 1
+                        else:
+                            row.send_after = at + timedelta(minutes=5 * row.attempts)
+                            counts["retry"] += 1
+                        event(log, "email.failed", logging.WARNING, kind=row.kind, error=str(exc))
+                await session.commit()
+    except Exception as exc:  # never let a background send surface as a request error
+        event(log, "email.delivery_crashed", logging.ERROR, error=type(exc).__name__)
+    return counts
+
+
+def _outgoing(row: NotificationOutbox) -> OutgoingEmail:
+    unsub = unsubscribe_link(row.user_id, row.kind)
+    return OutgoingEmail(
+        to=row.to_email,
+        subject=row.subject,
+        text=row.text_body,
+        html=row.html_body,
+        headers={"List-Unsubscribe": f"<{unsub}>"},
+    )
+
+
+def params(**kw: Any) -> dict[str, str]:
+    return {k: str(v) for k, v in kw.items()}
