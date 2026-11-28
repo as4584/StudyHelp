@@ -306,3 +306,10 @@ file = "app/services/extract.py"
 old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
+
+# ---------------------------------------------------------------- read markers (launch polish)
+[[mutant]]
+file = "app/services/chat.py"
+old = "\"last_read_at\": func.greatest(ConversationRead.last_read_at, stmt.excluded.last_read_at)"
+new = "\"last_read_at\": stmt.excluded.last_read_at"
+why = "read markers never move backwards"

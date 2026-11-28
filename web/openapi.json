@@ -4591,6 +4591,7 @@
     },
     "/tasks/{task_id}/whiteboard": {
       "get": {
+        "description": "`since`: the version the caller already has. If nothing is newer the scene is left out,\nso the open board can check for the other side's changes often without re-downloading\nevery image each time.",
         "operationId": "get_whiteboard_tasks__task_id__whiteboard_get",
         "parameters": [
           {
@@ -4601,6 +4602,22 @@
               "format": "uuid",
               "title": "Task Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
             }
           }
         ],

@@ -1,5 +1,10 @@
 """Unread chat counts: per participant, cleared by viewing (mark read) or replying."""
 
+import asyncio
+from datetime import UTC, datetime
+
+import asyncpg
+
 from tests.conftest import Flow, User
 
 
@@ -63,3 +68,48 @@ async def test_mark_read_is_idempotent(flow: Flow) -> None:
             f"/conversations/{flow.conversation_id}/read", headers=flow.student.h
         )
         assert r.status_code == 204, r.text
+
+
+async def test_mark_read_never_moves_backwards(flow: Flow, db: asyncpg.Connection) -> None:
+    await flow.to("hired")
+    url = f"/conversations/{flow.conversation_id}/read"
+    assert (await flow.client.post(url, headers=flow.tutor.h)).status_code == 204
+    # Simulate a later mark that already committed (a concurrent request finishing first).
+    ahead = datetime(2999, 1, 1, tzinfo=UTC)
+    await db.execute(
+        "update conversation_reads set last_read_at = $1"
+        " where conversation_id = $2::uuid and user_id = $3::uuid",
+        ahead,
+        flow.conversation_id,
+        flow.tutor.id,
+    )
+    # An older mark arriving late must not pull the marker back.
+    assert (await flow.client.post(url, headers=flow.tutor.h)).status_code == 204
+    got = await db.fetchval(
+        "select last_read_at from conversation_reads"
+        " where conversation_id = $1::uuid and user_id = $2::uuid",
+        flow.conversation_id,
+        flow.tutor.id,
+    )
+    assert got.year == 2999
+
+
+async def test_concurrent_marks_are_monotonic(flow: Flow, db: asyncpg.Connection) -> None:
+    await flow.to("hired")
+    url = f"/conversations/{flow.conversation_id}/read"
+    rs = await asyncio.gather(*(flow.client.post(url, headers=flow.tutor.h) for _ in range(8)))
+    assert all(r.status_code == 204 for r in rs)
+    first = await db.fetchval(
+        "select last_read_at from conversation_reads where conversation_id = $1::uuid"
+        " and user_id = $2::uuid",
+        flow.conversation_id,
+        flow.tutor.id,
+    )
+    assert (await flow.client.post(url, headers=flow.tutor.h)).status_code == 204
+    second = await db.fetchval(
+        "select last_read_at from conversation_reads where conversation_id = $1::uuid"
+        " and user_id = $2::uuid",
+        flow.conversation_id,
+        flow.tutor.id,
+    )
+    assert second >= first
