@@ -1,6 +1,83 @@
 {
   "components": {
     "schemas": {
+      "AdminStatsOut": {
+        "properties": {
+          "disputes_open_now": {
+            "title": "Disputes Open Now",
+            "type": "integer"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/AdminStatsWindowOut"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disputes_open_now",
+          "windows"
+        ],
+        "title": "AdminStatsOut",
+        "type": "object"
+      },
+      "AdminStatsWindowOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "disputes_opened": {
+            "title": "Disputes Opened",
+            "type": "integer"
+          },
+          "disputes_resolved": {
+            "title": "Disputes Resolved",
+            "type": "integer"
+          },
+          "gross_paid_cents": {
+            "title": "Gross Paid Cents",
+            "type": "integer"
+          },
+          "platform_fees_cents": {
+            "title": "Platform Fees Cents",
+            "type": "integer"
+          },
+          "refunded_cents": {
+            "title": "Refunded Cents",
+            "type": "integer"
+          },
+          "sessions_completed": {
+            "title": "Sessions Completed",
+            "type": "integer"
+          },
+          "signups": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Signups",
+            "type": "object"
+          },
+          "tasks_posted": {
+            "title": "Tasks Posted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "signups",
+          "tasks_posted",
+          "sessions_completed",
+          "gross_paid_cents",
+          "platform_fees_cents",
+          "refunded_cents",
+          "disputes_opened",
+          "disputes_resolved"
+        ],
+        "title": "AdminStatsWindowOut",
+        "type": "object"
+      },
       "AdminUserOut": {
         "properties": {
           "created_at": {
@@ -1181,6 +1258,14 @@
             "title": "Hourly Rate Cents",
             "type": "integer"
           },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
           "levels": {
             "items": {
               "type": "string"
@@ -1490,6 +1575,18 @@
             "title": "Honor Code Ack",
             "type": "boolean"
           },
+          "invited_tutor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited Tutor Id"
+          },
           "language": {
             "default": "en",
             "pattern": "^(en|es|fr|pt|hi|ar|zh|de|it|nl|pl|ro|sv|cs|hu|el|ru|uk|tr|he|fa|ur|bn|pa|gu|mr|ta|te|kn|ml|ne|ko|vi|th|id|ms|tl|sw|ht|ka|hy|km|si)$",
@@ -1598,6 +1695,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "invited_tutor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited Tutor Id"
           },
           "language": {
             "title": "Language",
@@ -2422,6 +2531,33 @@
           }
         ],
         "summary": "Revenue",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/stats": {
+      "get": {
+        "description": "Dashboard numbers over the last 7 and 30 days. Read-only.",
+        "operationId": "stats_admin_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stats",
         "tags": [
           "admin"
         ]
@@ -4774,6 +4910,7 @@
     },
     "/tutors": {
       "get": {
+        "description": "Browse approved, active tutors with filters. Every order ends on user_id so pages\nnever repeat or skip a tutor. \"recommended\" ranks by rating today; when reviews grow\nricher it is the one place to change the ranking.",
         "operationId": "list_tutors_tutors_get",
         "parameters": [
           {
@@ -4790,6 +4927,91 @@
                 }
               ],
               "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(en|es|fr|pt|hi|ar|zh|de|it|nl|pl|ro|sv|cs|hu|el|ru|uk|tr|he|fa|ur|bn|pa|gu|mr|ta|te|kn|ml|ne|ko|vi|th|id|ms|tl|sw|ht|ka|hy|km|si)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_rate_cents",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Rate Cents"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_rate_cents",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Rate Cents"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "recommended",
+              "enum": [
+                "recommended",
+                "price_low",
+                "price_high",
+                "experience",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {

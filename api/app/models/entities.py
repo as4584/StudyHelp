@@ -110,6 +110,10 @@ class Task(Base):
         UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
     )
     accepted_bid_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # "Book again": while open, only this tutor sees the request and can make an offer.
+    invited_tutor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
     honor_code_ack: Mapped[bool] = mapped_column(Boolean)
     delivery_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()

@@ -109,6 +109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats
+         * @description Dashboard numbers over the last 7 and 30 days. Read-only.
+         */
+        get: operations["stats_admin_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tutors": {
         parameters: {
             query?: never;
@@ -882,7 +902,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Tutors */
+        /**
+         * List Tutors
+         * @description Browse approved, active tutors with filters. Every order ends on user_id so pages
+         *     never repeat or skip a tutor. "recommended" ranks by rating today; when reviews grow
+         *     richer it is the one place to change the ranking.
+         */
         get: operations["list_tutors_tutors_get"];
         put?: never;
         post?: never;
@@ -981,6 +1006,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminStatsOut */
+        AdminStatsOut: {
+            /** Disputes Open Now */
+            disputes_open_now: number;
+            /** Windows */
+            windows: components["schemas"]["AdminStatsWindowOut"][];
+        };
+        /** AdminStatsWindowOut */
+        AdminStatsWindowOut: {
+            /** Days */
+            days: number;
+            /** Disputes Opened */
+            disputes_opened: number;
+            /** Disputes Resolved */
+            disputes_resolved: number;
+            /** Gross Paid Cents */
+            gross_paid_cents: number;
+            /** Platform Fees Cents */
+            platform_fees_cents: number;
+            /** Refunded Cents */
+            refunded_cents: number;
+            /** Sessions Completed */
+            sessions_completed: number;
+            /** Signups */
+            signups: {
+                [key: string]: number;
+            };
+            /** Tasks Posted */
+            tasks_posted: number;
+        };
         /** AdminUserOut */
         AdminUserOut: {
             /**
@@ -1512,6 +1567,11 @@ export interface components {
             display_name: string;
             /** Hourly Rate Cents */
             hourly_rate_cents: number;
+            /**
+             * Languages
+             * @default []
+             */
+            languages: string[];
             /** Levels */
             levels: string[];
             /**
@@ -1640,6 +1700,8 @@ export interface components {
             description: string;
             /** Honor Code Ack */
             honor_code_ack: boolean;
+            /** Invited Tutor Id */
+            invited_tutor_id?: string | null;
             /**
              * Language
              * @default en
@@ -1685,6 +1747,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Invited Tutor Id */
+            invited_tutor_id?: string | null;
             /** Language */
             language: string;
             /** Level */
@@ -2056,6 +2120,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueOut"];
+                };
+            };
+        };
+    };
+    stats_admin_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStatsOut"];
                 };
             };
         };
@@ -3574,6 +3658,11 @@ export interface operations {
         parameters: {
             query?: {
                 subject?: string | null;
+                language?: string | null;
+                min_rate_cents?: number | null;
+                max_rate_cents?: number | null;
+                q?: string | null;
+                sort?: "recommended" | "price_low" | "price_high" | "experience" | "newest";
                 limit?: number;
                 offset?: number;
             };
