@@ -472,6 +472,26 @@ function StudentActions({
             </Button>
           </form>
         )}
+        {task.hired_tutor_id && (
+          <div className="enter border-t border-rule pt-4">
+            <p className="mb-2 text-[14px] text-ink-2">
+              Want another session with {accepted?.tutor_name ?? "this tutor"}? Send them a new request directly.
+            </p>
+            <Link
+              href={`/student/tasks/new?${new URLSearchParams({
+                tutor: task.hired_tutor_id,
+                tutor_name: accepted?.tutor_name ?? "",
+                subject: task.subject,
+                level: task.level,
+                language: task.language,
+                budget: String(Math.round((accepted?.amount_cents ?? task.budget_cents) / 100)),
+              })}`}
+              className="tap inline-flex min-h-11 w-full items-center justify-center rounded-[8px] bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2"
+            >
+              Book again with {accepted?.tutor_name ?? "this tutor"}
+            </Link>
+          </div>
+        )}
         {/* Tipping is open any time after the session, as often as the student likes. */}
         <div className="enter border-t border-rule pt-4">
           <p className="mb-2 text-[14px] font-semibold text-ink">Say thanks with a tip — 100% goes to your tutor</p>

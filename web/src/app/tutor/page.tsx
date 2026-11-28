@@ -201,6 +201,11 @@ function Requests({ tasks, error, onRetry }: { tasks: Task[] | null; error: stri
                     <span className="micro flex items-center gap-1.5" style={{ color: a.ink }}>
                       <span className="size-1.5 rounded-full" style={{ background: a.mark }} />
                       {t.subject}
+                      {t.invited_tutor_id && (
+                        <span className="ml-1 rounded-full bg-tutor px-2 py-0.5 text-[11px] font-semibold text-white normal-case">
+                          Booked you again
+                        </span>
+                      )}
                     </span>
                     <span className="mt-1.5 block font-serif text-[1.25rem] leading-snug text-ink transition-colors group-hover:text-tutor">
                       {t.title}
