@@ -204,6 +204,12 @@ async def propose_session(
     if task.status not in BOOKABLE:
         raise InvalidState("a session can be scheduled once the tutor is hired")
     assert task.hired_tutor_id is not None
+    # Serialize all bookings for this tutor (task lock first, then tutor: one order, no
+    # deadlock). Concurrent exclusion-constraint inserts can otherwise deadlock each other;
+    # the constraint stays as the backstop.
+    await session.execute(
+        select(Profile.id).where(Profile.id == task.hired_tutor_id).with_for_update()
+    )
     starts = body.starts_at.astimezone(UTC)
     now = scheduling.now()
     if starts <= now or starts > now + scheduling.MAX_AHEAD:
