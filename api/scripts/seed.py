@@ -28,6 +28,7 @@ ACCOUNTS = [
     ("tutor2@demo.gsht", "tutor", "Dr. Aisha Bello", "en", "approved"),
     ("applicant@demo.gsht", "tutor", "Ravi Kumar", "hi", "pending"),
     ("admin@demo.gsht", "admin", "Jordan Ellis", "en", None),
+    ("guardian@demo.gsht", "guardian", "Lani Chen", "en", None),
 ]
 
 
@@ -89,7 +90,7 @@ async def main(reset: bool) -> None:
                     "truncate audit_logs, ai_usage, ai_messages, ai_chats, disputes, reviews, "
                     "message_translations, messages, conversations, subscriptions, transfers, "
                     "payment_events, provider_events, tips, payments, bids, task_files, tasks, "
-                    "tutor_documents, policy_acceptances restart identity cascade"
+                    "tutor_documents, policy_acceptances, guardian_links restart identity cascade"
                 )
             )
             await db.commit()

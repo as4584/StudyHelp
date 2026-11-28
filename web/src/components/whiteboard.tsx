@@ -353,6 +353,53 @@ export function WhiteboardButton({
   );
 }
 
+/**
+ * The saved board as a still picture (read-only): no canvas, no editing, nothing sent back.
+ * Shown as an <img> (scripts in an image never run). Renders nothing when the board was never
+ * used or isn't available to the viewer.
+ */
+export function WhiteboardSnapshot({ taskId }: { taskId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    let url: string | null = null;
+    void (async () => {
+      try {
+        const b = await api<Board>(`/tasks/${taskId}/whiteboard`);
+        const s = (b.scene ?? {}) as Scene;
+        const elements = (s.elements ?? []).filter((e) => !e.isDeleted);
+        if (!elements.length) return;
+        const { exportToSvg } = await import("@excalidraw/excalidraw");
+        const svg = await exportToSvg({
+          elements,
+          appState: { exportBackground: true, viewBackgroundColor: "#ffffff" },
+          files: s.files ?? null,
+        });
+        url = URL.createObjectURL(new Blob([svg.outerHTML], { type: "image/svg+xml" }));
+        if (live) setSrc(url);
+      } catch {
+        // No board for this viewer, or it couldn't be drawn: the recap stands on its own.
+      }
+    })();
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [taskId]);
+  if (!src) return null;
+  return (
+    <figure className="mt-5 border-t border-rule pt-4" data-testid="whiteboard-snapshot">
+      <figcaption className="micro mb-2 text-muted">From the whiteboard</figcaption>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, not an optimizable asset */}
+      <img
+        src={src}
+        alt="Saved whiteboard from this session"
+        className="max-h-[360px] w-full rounded-[8px] border border-rule bg-white object-contain"
+      />
+    </figure>
+  );
+}
+
 // Matches the API: the board opens once the session is paid and stays available afterwards.
 const OPEN = new Set(["paid", "delivered", "completed", "disputed"]);
 

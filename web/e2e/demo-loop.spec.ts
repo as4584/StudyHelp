@@ -16,7 +16,7 @@ async function login(browser: Browser, email: string, viewport: { width: number;
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(student|tutor|admin)$/);
+  await page.waitForURL(/\/(student|tutor|admin|guardian)$/);
   return { ctx, page };
 }
 

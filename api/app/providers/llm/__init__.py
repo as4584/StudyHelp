@@ -188,6 +188,16 @@ class FakeLLMProvider:
 
     async def generate(self, *, system: str, turns: list[ChatTurn], max_tokens: int) -> LLMResult:
         question = (turns[-1].content if turns else "").strip()[:200]
+        if system.startswith("SESSION RECAP"):
+            # Session recap: the first notes line is "Task: <title>".
+            title = question.splitlines()[0].removeprefix("Task:").strip() if question else ""
+            text = (
+                f"Topics:\n- [Demo recap] {title or 'Your session'}\n"
+                "- The key idea behind the problem, worked through step by step\n"
+                "Next steps:\n- Redo one similar problem without notes\n"
+                "- Write down any step that still feels unclear and bring it next time"
+            )
+            return LLMResult(text=text, model="fake-tutor-1", input_tokens=None, output_tokens=None)
         # Uses the same section labels the real system prompt asks for, so the structured
         # answer UI renders identically with or without a provider key.
         text = (

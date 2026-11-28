@@ -113,12 +113,20 @@ class PolicyStatusOut(BaseModel):
 
 
 class OnboardIn(BaseModel):
-    role: Literal["student", "tutor"]  # admin is never self-assignable
+    role: Literal["student", "tutor", "guardian"]  # admin is never self-assignable
     display_name: DisplayName
     preferred_language: str = Lang
-    policy: PolicyAcceptIn  # no account without accepting the role's policy
+    # No account without accepting the role's policy. Guardians (read-only parent accounts)
+    # have no sign-up policy of their own; their consent is recorded on the student's account.
+    policy: PolicyAcceptIn | None = None
     # Single-use Cloudflare Turnstile token from the sign-up bot check; verified server-side.
     bot_token: str | None = Field(default=None, max_length=2048)
+
+    @model_validator(mode="after")
+    def _policy_for_role(self) -> "OnboardIn":
+        if self.role != "guardian" and self.policy is None:
+            raise ValueError("accept the policy for your role to continue")
+        return self
 
 
 class ProfilePatch(BaseModel):
@@ -528,3 +536,74 @@ class HealthOut(BaseModel):
     git_sha: str
     environment: str
     providers: dict[str, str]
+
+
+# ----------------------------------------------------------------- session recaps
+
+
+class RecapOut(BaseModel):
+    topics: str
+    next_steps: str
+    status: Literal["draft", "shared"]
+    generated_by: str
+    updated_at: datetime
+    shared_at: datetime | None
+    can_edit: bool = False  # the hired tutor, while the recap can still change
+
+
+class RecapIn(BaseModel):
+    topics: Text(1, 2000)  # type: ignore[valid-type]
+    next_steps: Text(1, 2000)  # type: ignore[valid-type]
+    share: bool = False  # true: the student (and their guardian) can now read it
+
+
+# ----------------------------------------------------------------- guardians
+
+
+class GuardianInviteIn(BaseModel):
+    email: str = Field(max_length=254, pattern=EMAIL)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _strip(cls, v: object) -> object:
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class GuardianLinkOut(ORM):
+    id: uuid.UUID
+    guardian_email: str
+    status: Literal["pending", "active", "revoked"]
+    created_at: datetime
+    accepted_at: datetime | None
+
+
+class GuardianInviteOut(BaseModel):
+    """A pending invite addressed to the signed-in guardian's email."""
+
+    id: uuid.UUID
+    student_name: str
+    created_at: datetime
+
+
+class GuardianChildOut(BaseModel):
+    student_id: uuid.UUID
+    display_name: str
+    linked_at: datetime | None
+    sessions: int
+    spent_cents: int  # session payments held or released, plus tips paid; refunds excluded
+
+
+class GuardianSessionOut(BaseModel):
+    """What a guardian may see about one session: no chat, no files, no description."""
+
+    task_id: uuid.UUID
+    subject: str
+    title: str
+    status: str
+    level: str
+    tutor_name: str | None
+    created_at: datetime
+    updated_at: datetime
+    paid_cents: int
+    tip_cents: int
+    recap: RecapOut | None  # only once the tutor has shared it

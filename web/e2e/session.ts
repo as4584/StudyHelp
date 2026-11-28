@@ -16,7 +16,7 @@ export async function login(browser: Browser, email: string, viewport: { width: 
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(student|tutor|admin)$/);
+  await page.waitForURL(/\/(student|tutor|admin|guardian)$/);
   // Let the desk finish its first loads, so a test's next navigation doesn't cut them off
   // (Safari reports cut-off requests as errors).
   await page.waitForLoadState("networkidle");
@@ -31,14 +31,14 @@ async function token(page: Page): Promise<string> {
   return JSON.parse(value).access_token as string;
 }
 
-export async function call(page: Page, path: string, body?: unknown) {
+export async function call(page: Page, path: string, body?: unknown, method?: "PUT" | "DELETE") {
   const res = await page.request.fetch(`${API}${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
     headers: { Authorization: `Bearer ${await token(page)}` },
     data: body,
   });
   expect(res.ok(), `${path}: ${res.status()} ${await res.text()}`).toBeTruthy();
-  return res.json();
+  return res.status() === 204 ? null : res.json();
 }
 
 /** Posted -> bid -> hired -> paid (test checkout). The demo loop covers these steps in the UI. */

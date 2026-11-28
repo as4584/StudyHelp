@@ -547,6 +547,48 @@
         "title": "FileOut",
         "type": "object"
       },
+      "GuardianChildOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "linked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked At"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "spent_cents": {
+            "title": "Spent Cents",
+            "type": "integer"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "display_name",
+          "linked_at",
+          "sessions",
+          "spent_cents"
+        ],
+        "title": "GuardianChildOut",
+        "type": "object"
+      },
       "GuardianConsentIn": {
         "description": "A parent/guardian's consent for a student under 18 who has already accepted the policy.",
         "properties": {
@@ -574,6 +616,175 @@
           "guardian_email"
         ],
         "title": "GuardianConsentIn",
+        "type": "object"
+      },
+      "GuardianInviteIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "GuardianInviteIn",
+        "type": "object"
+      },
+      "GuardianInviteOut": {
+        "description": "A pending invite addressed to the signed-in guardian's email.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "student_name": {
+            "title": "Student Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "student_name",
+          "created_at"
+        ],
+        "title": "GuardianInviteOut",
+        "type": "object"
+      },
+      "GuardianLinkOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "guardian_email": {
+            "title": "Guardian Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "active",
+              "revoked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "guardian_email",
+          "status",
+          "created_at",
+          "accepted_at"
+        ],
+        "title": "GuardianLinkOut",
+        "type": "object"
+      },
+      "GuardianSessionOut": {
+        "description": "What a guardian may see about one session: no chat, no files, no description.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "paid_cents": {
+            "title": "Paid Cents",
+            "type": "integer"
+          },
+          "recap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "tip_cents": {
+            "title": "Tip Cents",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tutor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutor Name"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "subject",
+          "title",
+          "status",
+          "level",
+          "tutor_name",
+          "created_at",
+          "updated_at",
+          "paid_cents",
+          "tip_cents",
+          "recap"
+        ],
+        "title": "GuardianSessionOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -751,7 +962,14 @@
             "type": "string"
           },
           "policy": {
-            "$ref": "#/components/schemas/PolicyAcceptIn"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyAcceptIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "preferred_language": {
             "pattern": "^(en|es|fr|pt|hi|ar|zh|de|it|nl|pl|ro|sv|cs|hu|el|ru|uk|tr|he|fa|ur|bn|pa|gu|mr|ta|te|kn|ml|ne|ko|vi|th|id|ms|tl|sw|ht|ka|hy|km|si)$",
@@ -761,7 +979,8 @@
           "role": {
             "enum": [
               "student",
-              "tutor"
+              "tutor",
+              "guardian"
             ],
             "title": "Role",
             "type": "string"
@@ -770,8 +989,7 @@
         "required": [
           "role",
           "display_name",
-          "preferred_language",
-          "policy"
+          "preferred_language"
         ],
         "title": "OnboardIn",
         "type": "object"
@@ -1279,6 +1497,89 @@
           "tutor_net_cents"
         ],
         "title": "QuoteOut",
+        "type": "object"
+      },
+      "RecapIn": {
+        "properties": {
+          "next_steps": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Next Steps",
+            "type": "string"
+          },
+          "share": {
+            "default": false,
+            "title": "Share",
+            "type": "boolean"
+          },
+          "topics": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Topics",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topics",
+          "next_steps"
+        ],
+        "title": "RecapIn",
+        "type": "object"
+      },
+      "RecapOut": {
+        "properties": {
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "generated_by": {
+            "title": "Generated By",
+            "type": "string"
+          },
+          "next_steps": {
+            "title": "Next Steps",
+            "type": "string"
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "shared"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "topics": {
+            "title": "Topics",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topics",
+          "next_steps",
+          "status",
+          "generated_by",
+          "updated_at",
+          "shared_at"
+        ],
+        "title": "RecapOut",
         "type": "object"
       },
       "RedirectOut": {
@@ -3093,6 +3394,159 @@
         ]
       }
     },
+    "/guardian/children": {
+      "get": {
+        "operationId": "my_children_guardian_children_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianChildOut"
+                  },
+                  "title": "Response My Children Guardian Children Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Children",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/guardian/children/{student_id}/sessions": {
+      "get": {
+        "operationId": "child_sessions_guardian_children__student_id__sessions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianSessionOut"
+                  },
+                  "title": "Response Child Sessions Guardian Children  Student Id  Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Child Sessions",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/guardian/invites": {
+      "get": {
+        "operationId": "my_invites_guardian_invites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianInviteOut"
+                  },
+                  "title": "Response My Invites Guardian Invites Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Invites",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/guardian/invites/{link_id}/accept": {
+      "post": {
+        "operationId": "accept_invite_guardian_invites__link_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Invite",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",
@@ -3181,6 +3635,121 @@
         "summary": "Patch Me",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/me/guardians": {
+      "get": {
+        "operationId": "my_guardians_me_guardians_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianLinkOut"
+                  },
+                  "title": "Response My Guardians Me Guardians Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Guardians",
+        "tags": [
+          "guardians"
+        ]
+      },
+      "post": {
+        "operationId": "invite_guardian_me_guardians_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardianInviteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardianLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Invite Guardian",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/me/guardians/{link_id}": {
+      "delete": {
+        "operationId": "revoke_guardian_me_guardians__link_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Guardian",
+        "tags": [
+          "guardians"
         ]
       }
     },
@@ -4278,6 +4847,166 @@
         "summary": "Task Quote",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/tasks/{task_id}/recap": {
+      "get": {
+        "operationId": "get_recap_tasks__task_id__recap_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RecapOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Recap Tasks  Task Id  Recap Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Recap",
+        "tags": [
+          "recaps"
+        ]
+      },
+      "put": {
+        "operationId": "save_recap_tasks__task_id__recap_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecapIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Recap",
+        "tags": [
+          "recaps"
+        ]
+      }
+    },
+    "/tasks/{task_id}/recap/generate": {
+      "post": {
+        "operationId": "generate_recap_tasks__task_id__recap_generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate Recap",
+        "tags": [
+          "recaps"
         ]
       }
     },
