@@ -269,7 +269,7 @@ function ProposeTime({ zone, onPropose }: { zone: string; onPropose: (iso: strin
         </Field>
       </div>
       <Button type="submit" variant="secondary" disabled={!value}>
-        Send time
+        Suggest this time
       </Button>
     </form>
   );
