@@ -105,7 +105,9 @@ test("both people chat from the call page, translated, with an unread badge", as
       await mic.click();
       await expect(mic).toHaveAttribute("aria-label", before!);
     }
-    await expect(student.getByTestId("sheet-leave")).toBeInViewport();
+    // Demo mode (the gate's fake video) has no Leave, matching the main controls.
+    const leave = student.getByTestId("sheet-leave");
+    if (await leave.count()) await expect(leave).toBeInViewport();
   } else {
     await expect(student.getByTestId("sheet-controls")).toHaveCount(0);
   }

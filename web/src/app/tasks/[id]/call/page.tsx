@@ -257,7 +257,7 @@ export default function CallPage() {
         chat={chat}
         me={me}
         controls={
-          phase === "connected" || phase === "reconnecting" ? (
+          phase === "connected" || phase === "reconnecting" || phase === "demo" ? (
             <>
               <button
                 type="button"
@@ -279,15 +279,17 @@ export default function CallPage() {
               >
                 {camOn ? <Video size={18} aria-hidden /> : <VideoOff size={18} aria-hidden />}
               </button>
-              <button
-                type="button"
-                onClick={leave}
-                aria-label="Leave the call"
-                data-testid="sheet-leave"
-                className="tap inline-flex h-10 items-center gap-1.5 rounded-full bg-danger px-4 text-[14px] font-semibold text-white hover:opacity-90"
-              >
-                <PhoneOff size={18} aria-hidden /> Leave
-              </button>
+              {phase !== "demo" && (
+                <button
+                  type="button"
+                  onClick={leave}
+                  aria-label="Leave the call"
+                  data-testid="sheet-leave"
+                  className="tap inline-flex h-10 items-center gap-1.5 rounded-full bg-danger px-4 text-[14px] font-semibold text-white hover:opacity-90"
+                >
+                  <PhoneOff size={18} aria-hidden /> Leave
+                </button>
+              )}
             </>
           ) : undefined
         }
