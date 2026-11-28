@@ -306,3 +306,40 @@ file = "app/services/extract.py"
 old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
+
+# ---------------------------------------------------------------- scheduling
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "if task.hired_tutor_id is None or user.id not in (task.student_id, task.hired_tutor_id):"
+new = "if task.hired_tutor_id is None:"
+why = "only the student and the hired tutor can see or book the session"
+
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "if task.status not in BOOKABLE:"
+new = "if False:"
+why = "sessions are booked only while the task is hired or paid"
+
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "        if starts not in slots:"
+new = "        if False:"
+why = "students book only the tutor's open slots"
+
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "    if s.proposed_by == user.id:"
+new = "    if False:"
+why = "the other person accepts a proposed time"
+
+[[mutant]]
+file = "app/services/scheduling.py"
+old = "if any(start < b_end and b_start < end for b_start, b_end in busy):"
+new = "if any(start == b_start for b_start, b_end in busy):"
+why = "slots overlapping a booked session are not offered"
+
+[[mutant]]
+file = "app/services/scheduling.py"
+old = "        return None  # skipped by a spring-forward change"
+new = "        return utc"
+why = "local times skipped by DST are never offered"

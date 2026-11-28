@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     func,
@@ -46,6 +47,8 @@ class Profile(Base):
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     guardian_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     guardian_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # IANA name (e.g. "America/New_York"); null means the browser's own zone is used.
+    time_zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()
 
 
@@ -152,6 +155,42 @@ class TaskWhiteboard(Base):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
     )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TutorAvailability(Base):
+    """A weekly open range in the tutor's own time zone, as wall-clock minutes from midnight."""
+
+    __tablename__ = "tutor_availability"
+    id: Mapped[uuid.UUID] = _pk()
+    tutor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    weekday: Mapped[int] = mapped_column(SmallInteger)  # 0 = Monday
+    start_minute: Mapped[int] = mapped_column(SmallInteger)
+    end_minute: Mapped[int] = mapped_column(SmallInteger)
+
+
+class TutorBlockedDate(Base):
+    __tablename__ = "tutor_blocked_dates"
+    tutor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)  # a date in the tutor's zone
+
+
+class TaskSession(Base):
+    """The scheduled live session for a task, in UTC. Overlaps per tutor are refused by the DB."""
+
+    __tablename__ = "task_sessions"
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tasks.id"), primary_key=True
+    )
+    tutor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String)  # pending | confirmed | cancelled
+    proposed_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
