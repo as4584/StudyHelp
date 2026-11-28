@@ -125,7 +125,7 @@ function NewTaskForm() {
               placeholder="e.g. Calculus"
               onChange={(e) => setSubject(e.target.value)}
             />
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Common subjects">
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick picks">
               {[...QUICK_SUBJECTS, ...(moreSubjects ? MORE_SUBJECTS : [])].map((s) => {
                 const on = subject.toLowerCase() === s.toLowerCase();
                 const a = accentFor(s);
