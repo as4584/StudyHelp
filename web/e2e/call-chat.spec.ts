@@ -93,6 +93,22 @@ test("both people chat from the call page, translated, with an unread badge", as
   await expect(student.getByTestId("chat-message").filter({ hasText: reply })).toContainText("[ES→EN]", {
     timeout: 20_000,
   });
+  if (!isWide(student)) {
+    // The sheet covers the main controls, so mute and leave sit on top of it.
+    const row = student.getByTestId("sheet-controls");
+    await expect(row).toBeInViewport();
+    const mic = student.getByTestId("sheet-mic");
+    if (await mic.isEnabled()) {
+      const before = await mic.getAttribute("aria-label");
+      await mic.click();
+      await expect(mic).not.toHaveAttribute("aria-label", before!);
+      await mic.click();
+      await expect(mic).toHaveAttribute("aria-label", before!);
+    }
+    await expect(student.getByTestId("sheet-leave")).toBeInViewport();
+  } else {
+    await expect(student.getByTestId("sheet-controls")).toHaveCount(0);
+  }
   await noSideScroll(student);
   await student.screenshot({ path: `../artifacts/call-chat/${info.project.name}-open.png` });
 

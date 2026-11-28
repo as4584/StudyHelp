@@ -187,7 +187,7 @@ export function ChatToast({ chat }: { chat: CallChat }) {
 }
 
 /** Beside the video on wide screens; a bottom sheet over the video on phones. */
-export function ChatPanel({ chat, me }: { chat: CallChat; me: Me }) {
+export function ChatPanel({ chat, me, controls }: { chat: CallChat; me: Me; controls?: React.ReactNode }) {
   const sheet = chat.open && !chat.wide;
   const kb = useKeyboardInset(sheet);
   const { setOpen } = chat;
@@ -262,7 +262,20 @@ export function ChatPanel({ chat, me }: { chat: CallChat; me: Me }) {
         className="fixed inset-x-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         style={{ bottom: kb.bottom, height: Math.round(height) }}
       >
-        <div className="h-full shadow-[0_-8px_30px_rgba(0,0,0,0.18)]">{body}</div>
+        <div className="flex h-full flex-col shadow-[0_-8px_30px_rgba(0,0,0,0.18)]">
+          {/* Mute and leave stay in reach while the sheet covers the main call controls. */}
+          {controls && (
+            <div
+              role="toolbar"
+              aria-label="Call controls"
+              data-testid="sheet-controls"
+              className="flex shrink-0 items-center justify-center gap-2 rounded-t-[10px] bg-ink/90 px-2 py-1.5"
+            >
+              {controls}
+            </div>
+          )}
+          <div className="min-h-0 flex-1">{body}</div>
+        </div>
       </div>
     </>
   );

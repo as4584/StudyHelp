@@ -253,7 +253,45 @@ export default function CallPage() {
       }
     >
       <div className="min-w-0">{main}</div>
-      <ChatPanel chat={chat} me={me} />
+      <ChatPanel
+        chat={chat}
+        me={me}
+        controls={
+          phase === "connected" || phase === "reconnecting" ? (
+            <>
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={!mic}
+                aria-label={micOn ? "Mic on, mute microphone" : "Muted, unmute microphone"}
+                data-testid="sheet-mic"
+                className="tap inline-flex size-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-50"
+              >
+                {micOn ? <Mic size={18} aria-hidden /> : <MicOff size={18} aria-hidden />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleCam}
+                disabled={!cam}
+                aria-label={camOn ? "Camera on, turn camera off" : "Camera off, turn camera on"}
+                data-testid="sheet-cam"
+                className="tap inline-flex size-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-50"
+              >
+                {camOn ? <Video size={18} aria-hidden /> : <VideoOff size={18} aria-hidden />}
+              </button>
+              <button
+                type="button"
+                onClick={leave}
+                aria-label="Leave the call"
+                data-testid="sheet-leave"
+                className="tap inline-flex h-10 items-center gap-1.5 rounded-full bg-danger px-4 text-[14px] font-semibold text-white hover:opacity-90"
+              >
+                <PhoneOff size={18} aria-hidden /> Leave
+              </button>
+            </>
+          ) : undefined
+        }
+      />
     </div>
   );
   const message = {
