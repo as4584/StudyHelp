@@ -6,7 +6,7 @@ checks ownership/participation against current database state.
 
 import uuid
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,7 +43,12 @@ async def get_visible_task(
         raise NotFound("task not found")
     if user.role == "admin" or _is_party(user, task):
         return task
-    if user.role == "tutor" and task.status == "open" and await tutor_is_approved(session, user.id):
+    if (
+        user.role == "tutor"
+        and task.status == "open"
+        and task.invited_tutor_id in (None, user.id)
+        and await tutor_is_approved(session, user.id)
+    ):
         return task
     raise NotFound("task not found")
 
@@ -59,10 +64,13 @@ async def create_task(
     honor_code_ack: bool,
     language: str = "en",
     level: str = "college",
+    invited_tutor_id: uuid.UUID | None = None,
 ) -> Task:
     if not honor_code_ack:
         raise InvalidState("the honor-code acknowledgement is required")
     await rate_limits.check_task(session, student.id)
+    if invited_tutor_id is not None:
+        await _check_book_again(session, student.id, invited_tutor_id)
     task = Task(
         student_id=student.id,
         subject=subject,
@@ -73,10 +81,31 @@ async def create_task(
         level=level,
         honor_code_ack=True,
         status="open",
+        invited_tutor_id=invited_tutor_id,
     )
     session.add(task)
     await session.commit()
     return task
+
+
+async def _check_book_again(
+    session: AsyncSession, student_id: uuid.UUID, tutor_id: uuid.UUID
+) -> None:
+    """A student may send a request straight to a tutor only after a completed session
+    with them, and only while that tutor is still approved and active."""
+    worked_together = await session.scalar(
+        select(
+            exists().where(
+                Task.student_id == student_id,
+                Task.hired_tutor_id == tutor_id,
+                Task.status == "completed",
+            )
+        )
+    )
+    if not worked_together:
+        raise NotFound("you can book again only with a tutor you've finished a session with")
+    if not await tutor_is_approved(session, tutor_id):
+        raise InvalidState("this tutor isn't taking new requests right now")
 
 
 async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> list[Task]:
@@ -91,6 +120,10 @@ async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> li
             # Tutors only see requests at the levels they teach.
             stmt = stmt.where(
                 Task.status == "open", Task.student_id != user.id, Task.level.in_(tp.levels)
+            )
+            # A "book again" request is only for the tutor it was sent to.
+            stmt = stmt.where(
+                or_(Task.invited_tutor_id.is_(None), Task.invited_tutor_id == user.id)
             )
             # Requests from suspended students drop out of the feed.
             active = select(Profile.id).where(Profile.is_active.is_(True))

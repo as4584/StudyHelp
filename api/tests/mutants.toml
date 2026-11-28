@@ -306,3 +306,34 @@ file = "app/services/extract.py"
 old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
+
+# ---------------------------------------------------------------- discovery / book again
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        and task.invited_tutor_id in (None, user.id)\n"
+new = ""
+why = "an invited request is visible only to the invited tutor"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "                or_(Task.invited_tutor_id.is_(None), Task.invited_tutor_id == user.id)"
+new = "                Task.id.is_not(None)"
+why = "an invited request stays out of other tutors' feeds"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "                Task.status == \"completed\",\n"
+new = ""
+why = "book again needs a finished session with that tutor"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    if not await tutor_is_approved(session, tutor_id):\n        raise InvalidState(\"this tutor isn't taking new requests right now\")"
+new = "    pass"
+why = "no book-again requests to a suspended tutor"
+
+[[mutant]]
+file = "app/routers/me.py"
+old = "        stmt = stmt.where(Profile.preferred_language == language)"
+new = "        pass"
+why = "the language filter narrows the directory"

@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -154,3 +154,77 @@ async def revenue_summary(session: AsyncSession, fee_bps: int) -> RevenueSummary
         tutor_payouts_cents=int(payouts),
         tips_cents=int(tips),
     )
+
+
+async def window_stats(session: AsyncSession, days: int) -> dict[str, object]:
+    """Read-only platform numbers for the last `days` days.
+
+    Completed sessions and released fees are dated by the row's last update (the release
+    is the last change to a completed task / released payment).
+    """
+    since = datetime.now(UTC) - timedelta(days=days)
+    signups = {"student": 0, "tutor": 0, "admin": 0}
+    for role, n in (
+        await session.execute(
+            select(Profile.role, func.count())
+            .where(Profile.created_at >= since)
+            .group_by(Profile.role)
+        )
+    ).all():
+        signups[role] = int(n)
+    tasks_posted, sessions_completed = (
+        await session.execute(
+            select(
+                func.count().filter(Task.created_at >= since),
+                func.count().filter(Task.status == "completed", Task.updated_at >= since),
+            )
+        )
+    ).one()
+    gross, fees, refunded = (
+        await session.execute(
+            select(
+                func.coalesce(
+                    func.sum(Payment.amount_cents).filter(
+                        Payment.created_at >= since,
+                        Payment.status.in_(("held", "released", "refunded")),
+                    ),
+                    0,
+                ),
+                func.coalesce(
+                    func.sum(Payment.platform_fee_cents).filter(
+                        Payment.status == "released", Payment.updated_at >= since
+                    ),
+                    0,
+                ),
+                func.coalesce(
+                    func.sum(Payment.amount_cents).filter(
+                        Payment.status == "refunded", Payment.updated_at >= since
+                    ),
+                    0,
+                ),
+            )
+        )
+    ).one()
+    opened, resolved = (
+        await session.execute(
+            select(
+                func.count().filter(Dispute.created_at >= since),
+                func.count().filter(Dispute.resolved_at >= since),
+            )
+        )
+    ).one()
+    return {
+        "days": days,
+        "signups": signups,
+        "tasks_posted": int(tasks_posted),
+        "sessions_completed": int(sessions_completed),
+        "gross_paid_cents": int(gross),
+        "platform_fees_cents": int(fees),
+        "refunded_cents": int(refunded),
+        "disputes_opened": int(opened),
+        "disputes_resolved": int(resolved),
+    }
+
+
+async def open_disputes(session: AsyncSession) -> int:
+    return int(await session.scalar(select(func.count()).where(Dispute.status == "open")) or 0)
