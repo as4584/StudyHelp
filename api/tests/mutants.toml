@@ -337,3 +337,10 @@ file = "app/routers/me.py"
 old = "        stmt = stmt.where(Profile.preferred_language == language)"
 new = "        pass"
 why = "the language filter narrows the directory"
+
+# ---------------------------------------------------------------- read markers (launch polish)
+[[mutant]]
+file = "app/services/chat.py"
+old = "\"last_read_at\": func.greatest(ConversationRead.last_read_at, stmt.excluded.last_read_at)"
+new = "\"last_read_at\": stmt.excluded.last_read_at"
+why = "read markers never move backwards"

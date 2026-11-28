@@ -101,8 +101,8 @@ test("full three-role demo loop", async ({ browser, page: initial }) => {
   await tutor.goto(taskUrl);
   await tutor.getByLabel("Your price (USD)").fill("20");
   await tutor.getByPlaceholder(/How you'll help/).fill("I'll walk you through 5 worked examples.");
-  await tutor.getByRole("button", { name: "Submit bid" }).click();
-  await expect(tutor.getByText(/You bid \$20\.00/)).toBeVisible();
+  await tutor.getByRole("button", { name: "Send offer" }).click();
+  await expect(tutor.getByText(/You offered \$20\.00/)).toBeVisible();
 
   // --- Student hires and pays ----------------------------------------------------------
   await student.reload();

@@ -72,6 +72,29 @@ test("a new hire nudges the tutor to message the student, and unread counts foll
   await tutor.context().close();
 });
 
+test("a new message shows on an open desk within seconds, without reloading", async ({ browser, page: initial }) => {
+  const viewport = initial.viewportSize();
+  const student = await login(browser, "student@demo.gsht", viewport);
+  const tutor = await login(browser, "tutor@demo.gsht", viewport);
+  const taskId = await hiredSession(student, tutor);
+  const { title } = await call(tutor, `/tasks/${taskId}`);
+  const { id: conversationId } = await call(tutor, `/tasks/${taskId}/conversation`);
+
+  await tutor.goto("/tutor");
+  const row = tutor.locator("section[aria-labelledby=ses-h] li").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expect(row.getByTestId("unread-count")).toHaveCount(0);
+
+  // The student writes while the tutor's desk is open; it used to take up to 30 seconds.
+  await call(student, `/conversations/${conversationId}/messages`, { body: "Are you free at 5?" });
+  await expect(row.getByTestId("unread-count")).toBeVisible({ timeout: 12_000 });
+  await expect(tutor.getByTestId("nav-unread-dot").first()).toBeAttached();
+
+  await call(student, `/tasks/${taskId}/cancel`, {});
+  await student.context().close();
+  await tutor.context().close();
+});
+
 test("on a phone the session page offers a jump to the chat", async ({ browser, page: initial }) => {
   test.skip((initial.viewportSize()?.width ?? 1280) >= 1024, "phone layout only");
   const viewport = initial.viewportSize();

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { login, paidSession } from "./session";
+import { call, login, paidSession } from "./session";
 
 /**
  * WCAG 2.1 AA scan (axe) of every page, for every kind of visitor. Serious and critical
@@ -44,6 +44,27 @@ for (const [who, paths] of Object.entries(PAGES)) {
     if (page !== initial) await page.context().close();
   });
 }
+
+test("axe: choosing between offers, and the offer form", async ({ browser, page: initial }) => {
+  const student = await login(browser, "student@demo.gsht", initial.viewportSize());
+  const tutor = await login(browser, "tutor@demo.gsht", initial.viewportSize());
+  const task = await call(student, "/tasks", {
+    subject: "Mathematics",
+    level: "college",
+    title: `Offers scan ${Date.now()}`,
+    description: "Checking the offers list is accessible.",
+    budget_cents: 1500,
+    honor_code_ack: true,
+  });
+  const found: string[] = [];
+  found.push(...(await scan(tutor, `/tasks/${task.id}`))); // the offer form
+  await call(tutor, `/tasks/${task.id}/bids`, { amount_cents: 1500, message: "Happy to help" });
+  found.push(...(await scan(student, `/tasks/${task.id}`))); // offers + hire buttons
+  expect(found, found.join("\n")).toEqual([]);
+  await call(student, `/tasks/${task.id}/cancel`, {});
+  await student.context().close();
+  await tutor.context().close();
+});
 
 test("axe: a paid session's task, pay and call pages", async ({ browser, page: initial }) => {
   const student = await login(browser, "student@demo.gsht", initial.viewportSize());

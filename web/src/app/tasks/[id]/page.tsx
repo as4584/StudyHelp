@@ -331,7 +331,7 @@ function StudentActions({
         </ActionSheet>
       ) : (
         <ActionSheet title={`Choose a tutor — ${bids.length} ${bids.length === 1 ? "offer" : "offers"}`}>
-          <ul className="divide-y divide-rule" aria-label="Bids">
+          <ul className="divide-y divide-rule" aria-label="Offers">
             {bids.map((b) => (
               <li key={b.id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
@@ -584,15 +584,16 @@ function TutorActions({
               onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
-          <textarea
-            className={`${inputCls} min-h-24`}
-            placeholder="How you'll help — your approach and availability"
-            aria-label="Message to the student"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
+          <Field label="Message to the student">
+            <textarea
+              className={`${inputCls} min-h-24`}
+              placeholder="How you'll help — your approach and availability"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </Field>
           <Button type="submit" className="w-full" disabled={a.pending} loading={a.pending}>
-            Submit bid
+            Send offer
           </Button>
         </form>
       </ActionSheet>
@@ -601,7 +602,7 @@ function TutorActions({
     body = (
       <ActionSheet title="Your offer is in" tone="muted">
         <p className="tnum text-[15px] text-ink-2">
-          You bid {money(myBid.amount_cents)} — <Badge status={myBid.status} />
+          You offered {money(myBid.amount_cents)} — <Badge status={myBid.status} />
         </p>
       </ActionSheet>
     );

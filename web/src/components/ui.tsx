@@ -199,7 +199,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls =
-  "w-full min-h-11 rounded-[6px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink placeholder:text-muted/80 outline-none transition-[border-color,box-shadow] duration-150 focus:border-tutor focus:ring-2 focus:ring-tutor/20 sm:text-[15px]";
+  "w-full min-h-11 rounded-[6px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-tutor focus:ring-2 focus:ring-tutor/20 sm:text-[15px]";
 
 /** A designed file picker (never the browser default) that shows the chosen file. */
 export function FileButton({
@@ -435,7 +435,7 @@ export function Avatar({
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
       {Array.from({ length: lines }).map((_, i) => (
         <div key={i} className="skeleton h-4" style={{ width: `${88 - i * 17}%` }} />
       ))}

@@ -123,7 +123,7 @@ export default function Home() {
 /** The product's own working surface, rendered with app styling (illustrative content). */
 function DeskPreview() {
   return (
-    <div className="relative" aria-label="Preview of a tutoring session">
+    <div className="relative" role="group" aria-label="Preview of a tutoring session">
       <div className="rounded-[10px] border border-rule bg-sheet shadow-[0_1px_2px_rgb(20_22_27/0.04),0_24px_48px_-24px_rgb(20_22_27/0.18)]">
         <div className="flex items-center justify-between border-b border-rule px-5 py-3.5">
           <div>
