@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { PathHistory, SessionPath } from "@/components/study-path";
 import {
@@ -101,6 +102,8 @@ export default function StudyDesk() {
       </header>
 
       <PolicyGate />
+
+      <UpcomingSessions />
 
       {tasks === null ? (
         <div className="rounded-[16px] border border-rule bg-sheet p-8">

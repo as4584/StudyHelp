@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { AvailabilityEditor, UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { PathLine, sessionStages } from "@/components/path-line";
@@ -125,6 +126,7 @@ export default function TutorDesk() {
 
       <PolicyGate />
 
+      {approved && <UpcomingSessions />}
       {approved && <NewHires tasks={mine} />}
 
       {tutor?.status === "pending" && (
@@ -157,6 +159,7 @@ export default function TutorDesk() {
           {!approved && <Application existing={tutor} onSaved={refresh} startOpen={!tutor} />}
         </div>
         <aside className="min-w-0 space-y-10">
+          {approved && <AvailabilityEditor />}
           {approved && <Payouts enabled={tutor.payouts_enabled} />}
           {approved && <Application existing={tutor} onSaved={refresh} startOpen={false} />}
         </aside>
