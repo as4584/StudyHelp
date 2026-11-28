@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
 from app.core.errors import Conflict, Forbidden, InvalidState, NotFound
-from app.models.entities import Bid, Conversation, Dispute, Profile, Review, Task, TutorProfile
+from app.models.entities import Bid, Conversation, Dispute, Profile, Task, TutorProfile
 from app.services import policies, rate_limits
 from app.services.audit import audit
 from app.services.state import ensure_transition
@@ -213,41 +213,6 @@ async def cancel(session: AsyncSession, student: CurrentUser, task_id: uuid.UUID
     task.status = "cancelled"
     await session.commit()
     return task
-
-
-async def review(
-    session: AsyncSession, student: CurrentUser, task_id: uuid.UUID, rating: int, comment: str
-) -> Review:
-    task = await get_visible_task(session, student, task_id)
-    if task.student_id != student.id:
-        raise NotFound("task not found")
-    if task.status != "completed" or task.hired_tutor_id is None:
-        raise InvalidState("reviews open after the payment is released")
-    rev = Review(
-        task_id=task.id,
-        student_id=student.id,
-        tutor_id=task.hired_tutor_id,
-        rating=rating,
-        comment=comment,
-    )
-    session.add(rev)
-    try:
-        await session.flush()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise Conflict("this task has already been reviewed") from exc
-    # Incremental aggregate update in one statement (safe under concurrency).
-    await session.execute(
-        update(TutorProfile)
-        .where(TutorProfile.user_id == task.hired_tutor_id)
-        .values(
-            rating_avg=(TutorProfile.rating_avg * TutorProfile.rating_count + rating)
-            / (TutorProfile.rating_count + 1),
-            rating_count=TutorProfile.rating_count + 1,
-        )
-    )
-    await session.commit()
-    return rev
 
 
 async def open_dispute(

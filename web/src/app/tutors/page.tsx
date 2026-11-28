@@ -4,7 +4,18 @@ import { ArrowRight, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
-import { Avatar, EmptyState, LinkButton, LoadError, PageHeader, Skeleton, Stars, inputCls } from "@/components/ui";
+import { TutorReviews } from "@/components/tutor-reviews";
+import {
+  Avatar,
+  EmptyState,
+  LinkButton,
+  LoadError,
+  PageHeader,
+  Skeleton,
+  Stars,
+  VerificationBadges,
+  inputCls,
+} from "@/components/ui";
 import { api, LEVELS, money } from "@/lib/api";
 import type { components } from "@/lib/api-types";
 
@@ -124,7 +135,13 @@ export default function TutorDirectory() {
                 ))}
               </ul>
               <p className="mt-2 text-[13px] text-muted">{t.levels.map((l) => LEVELS[l] ?? l).join(" · ")}</p>
+              {t.badges && t.badges.length > 0 && (
+                <div className="mt-3">
+                  <VerificationBadges badges={t.badges} />
+                </div>
+              )}
               {t.bio && <p className="mt-3 line-clamp-3 text-[14px] text-ink-2">{t.bio}</p>}
+              <TutorReviews tutorId={t.user_id} count={t.rating_count} />
               <div className="mt-auto pt-4">
                 <LinkButton href={ask(t.main_subject)} variant="secondary">
                   Request help <ArrowRight size={15} strokeWidth={2} aria-hidden />

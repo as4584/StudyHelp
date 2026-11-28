@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -14,11 +15,12 @@ from app.schemas.api import (
     PolicyAcceptIn,
     ProfileOut,
     ProfilePatch,
+    PublicReviewOut,
     PublicTutorOut,
     TutorApplicationIn,
     TutorOut,
 )
-from app.services import bot_check, policies
+from app.services import bot_check, policies, reviews
 from app.services.audit import audit
 from app.services.payments import is_premium
 
@@ -170,13 +172,44 @@ async def list_tutors(
             )
         )
     rows = (await session.execute(stmt)).all()
+    badges = await reviews.badges_for(session, {tp.user_id for tp, _, _ in rows})
     return [
         PublicTutorOut.model_validate(
             {
                 **TutorOut.model_validate(tp).model_dump(),
                 "display_name": n,
                 "avatar_url": avatar_link(request, tp.user_id, av),
+                "badges": badges[tp.user_id],
             }
         )
         for tp, n, av in rows
+    ]
+
+
+@router.get("/tutors/{tutor_id}/reviews", response_model=list[PublicReviewOut])
+async def tutor_reviews(
+    tutor_id: uuid.UUID,
+    session: SessionDep,
+    _: UserDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> list[PublicReviewOut]:
+    """Recent visible reviews of an approved tutor (hidden reviews never appear)."""
+    tp = await session.get(TutorProfile, tutor_id)
+    if tp is None or tp.status != "approved":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "tutor not found")
+    revs = await reviews.recent(session, tutor_id, limit)
+    names = dict(
+        (
+            await session.execute(
+                select(Profile.id, Profile.display_name).where(
+                    Profile.id.in_({r.student_id for r in revs})
+                )
+            )
+        ).all()
+    )
+    return [
+        PublicReviewOut.model_validate(r).model_copy(
+            update={"student_first_name": (names.get(r.student_id) or "").split(" ")[0]}
+        )
+        for r in revs
     ]

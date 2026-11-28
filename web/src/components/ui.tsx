@@ -390,6 +390,32 @@ export function Stars({ value, count }: { value: number; count?: number }) {
   );
 }
 
+export const BADGE_LABELS: Record<string, string> = {
+  id_checked: "ID checked",
+  subject_tested: "Subject tested",
+  background_checked: "Background checked",
+};
+
+/** Admin-granted verification badges, shown on tutor cards, offers and profiles. */
+export function VerificationBadges({ badges }: { badges: string[] | undefined }) {
+  if (!badges || badges.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label="Verified">
+      {badges.map((b) => (
+        <li
+          key={b}
+          className="inline-flex items-center gap-1 rounded-full border border-mastery/40 px-2 py-0.5 text-[12px] font-medium text-mastery"
+        >
+          <svg viewBox="0 0 16 16" className="size-3 fill-current" aria-hidden>
+            <path d="M6.5 11.2 3.3 8l1.1-1.1 2.1 2.1 5.1-5.1 1.1 1.1z" />
+          </svg>
+          {BADGE_LABELS[b] ?? b}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Avatar({
   name,
   tone = "muted",

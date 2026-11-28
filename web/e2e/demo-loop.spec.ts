@@ -144,7 +144,7 @@ test("full three-role demo loop", async ({ browser, page: initial }) => {
   await expect(student.getByTestId("payment-card")).toContainText("released");
 
   // Review, and the review stays recorded after a reload (no second review form).
-  await student.getByLabel("Rate your tutor").selectOption("5");
+  await student.getByRole("radio", { name: /^5 stars/ }).click();
   await student.getByRole("button", { name: "Submit review" }).click();
   await expect(student.getByText("You rated this session")).toBeVisible(); // no silent submit
   await student.reload();

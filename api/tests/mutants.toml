@@ -306,3 +306,46 @@ file = "app/services/extract.py"
 old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
+
+# ---------------------------------------------------------------- reviews and badges
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if await session.scalar(select(func.count()).where(Dispute.task_id == task.id)):"
+new = "    if False:"
+why = "a task that went through a dispute cannot be reviewed"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if datetime.now(UTC) - rev.created_at > REVIEW_EDIT_WINDOW:"
+new = "    if False:"
+why = "reviews are final after the edit window"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if rev.hidden_at is not None:"
+new = "    if False:"
+why = "a hidden review cannot be edited back into view"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "Review.tutor_id == tutor_id, Review.hidden_at.is_(None))\n    stats"
+new = "Review.tutor_id == tutor_id)\n    stats"
+why = "hidden reviews leave the tutor's average"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "        .where(Review.tutor_id == tutor_id, Review.hidden_at.is_(None))\n        .order_by"
+new = "        .where(Review.tutor_id == tutor_id)\n        .order_by"
+why = "hidden reviews never appear on the tutor card"
+
+[[mutant]]
+file = "app/routers/admin.py"
+old = "    return await reviews.set_badges(session, admin, tutor_id, list(body.badges))"
+new = "    return list(body.badges)"
+why = "badges are stored, not echoed"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if task.status != \"completed\" or task.hired_tutor_id is None:"
+new = "    if task.hired_tutor_id is None:"
+why = "reviews open only after completion"
