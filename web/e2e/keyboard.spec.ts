@@ -108,9 +108,9 @@ test("a tutor bids and both sides chat with only the keyboard", async ({ browser
   await tutor.keyboard.type("20");
   await tabTo(tutor, tutor.getByLabel("Message to the student"));
   await tutor.keyboard.type("Keyboard-only offer.");
-  await tabTo(tutor, tutor.getByRole("button", { name: "Submit bid" }));
+  await tabTo(tutor, tutor.getByRole("button", { name: "Send offer" }));
   await tutor.keyboard.press("Enter");
-  await expect(tutor.getByText(/You bid \$20\.00/)).toBeVisible();
+  await expect(tutor.getByText(/You offered \$20\.00/)).toBeVisible();
 
   // Chat in a paid session, and the dispute <details> opens from the keyboard.
   const id = await paidSession(student, tutor);
