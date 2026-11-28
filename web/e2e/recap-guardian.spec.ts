@@ -42,6 +42,11 @@ const SCENE = {
   files: {},
 };
 
+/** Release payment so this session doesn't become the demo student's "next step" in other specs. */
+async function finish(student: Page, taskId: string) {
+  await call(student, `/tasks/${taskId}/release`, {});
+}
+
 async function noSideScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -80,6 +85,7 @@ test("tutor shares an edited recap; the student sees it with the saved whiteboar
   });
   await expect(seen.getByRole("textbox")).toHaveCount(0); // read-only for the student
   await noSideScroll(student);
+  await finish(student, taskId);
 });
 
 test("a parent accepts an invite and follows sessions without seeing the chat", async ({ browser, page: initial }) => {
@@ -135,4 +141,5 @@ test("a parent accepts an invite and follows sessions without seeing the chat", 
   await parent.goto(`/tasks/${taskId}`);
   await expect(parent.getByText("This session isn't available to you.")).toBeVisible();
   await expect(parent.getByText(secret)).toHaveCount(0);
+  await finish(student, taskId);
 });
