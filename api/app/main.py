@@ -22,6 +22,7 @@ from app.routers import (
     chat,
     demo,
     me,
+    notifications,
     payments,
     scheduling,
     tasks,
@@ -118,6 +119,7 @@ def create_app() -> FastAPI:
         video.router,
         avatars.router,
         whiteboard.router,
+        notifications.router,
         scheduling.router,
     ):
         app.include_router(r)

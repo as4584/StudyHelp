@@ -26,9 +26,11 @@ import {
   Sheet,
   Skeleton,
   Stars,
+  VerificationBadges,
   inputCls,
   useAction,
 } from "@/components/ui";
+import { ReviewPrompt } from "@/components/review-prompt";
 import { accentFor } from "@/lib/subjects";
 import { api, ApiError, LANGUAGES, LEVELS, money, type Bid, type PaymentState, type Task } from "@/lib/api";
 
@@ -260,9 +262,6 @@ function StudentActions({
 }) {
   const a = useAction();
   const router = useRouter();
-  const [rating, setRating] = useState(5);
-  const [rated, setRated] = useState<number | null>(null);
-  const [comment, setComment] = useState("");
   const [reason, setReason] = useState("");
   const redirect = async (path: string, body: unknown = {}) => {
     const { url } = await api<{ url: string }>(path, { body });
@@ -276,7 +275,6 @@ function StudentActions({
       if (ok) toast(ok);
     });
   const accepted = bids.find((b) => b.status === "accepted");
-  const reviewed = task.reviewed || rated !== null;
 
   const cancel = (
     <details className="group border-t border-rule pt-4 text-[14px]">
@@ -350,6 +348,7 @@ function StudentActions({
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-ink">{b.tutor_name}</div>
                       <Stars value={b.tutor_rating_avg} count={b.tutor_rating_count} />
+                      <VerificationBadges badges={b.tutor_badges} />
                       {(b.tutor_main_subject || b.tutor_years_experience != null) && (
                         <div className="tnum text-[13px] text-muted" data-testid="offer-tutor-facts">
                           {[
@@ -445,42 +444,13 @@ function StudentActions({
   } else if (task.status === "completed") {
     body = (
       <ActionSheet title="Session complete" tone="mastery">
-        {reviewed ? (
-          <p className="enter flex items-center gap-2 text-[15px] text-ink-2">
-            {rated !== null && <Stars value={rated} />} You rated this session — thank you.
-          </p>
-        ) : (
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void a.run(async () => {
-                await api(`/tasks/${task.id}/review`, { body: { rating, comment } });
-                setRated(rating);
-                toast("Thanks — your review is saved");
-              });
-            }}
-          >
-            <Field label="Rate your tutor">
-              <select className={inputCls} value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} — {["", "Poor", "Fair", "Good", "Great", "Excellent"][n]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <textarea
-              className={inputCls}
-              placeholder="What helped most? (optional)"
-              aria-label="Review comment (optional)"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-            />
-            <Button type="submit" variant="secondary" className="w-full" disabled={a.pending} loading={a.pending}>
-              Submit review
-            </Button>
-          </form>
+        {/* Only sessions that ended without a dispute can be reviewed (the API enforces it). */}
+        {!task.had_dispute && (
+          <ReviewPrompt
+            taskId={task.id}
+            reviewed={task.reviewed}
+            tutorName={firstName(accepted?.tutor_name, "your tutor")}
+          />
         )}
         {task.hired_tutor_id && (
           <div className="enter border-t border-rule pt-4">

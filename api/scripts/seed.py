@@ -28,7 +28,86 @@ ACCOUNTS = [
     ("tutor2@demo.gsht", "tutor", "Dr. Aisha Bello", "en", "approved"),
     ("applicant@demo.gsht", "tutor", "Ravi Kumar", "hi", "pending"),
     ("admin@demo.gsht", "admin", "Jordan Ellis", "en", None),
+    # A past student whose finished sessions give the demo tutors real reviews.
+    ("alumni@demo.gsht", "student", "Sam Okafor", "en", None),
 ]
+
+# Demo tutors' verification badges (admin-granted in the real flow).
+BADGES = {
+    "tutor@demo.gsht": ["id_checked", "subject_tested", "background_checked"],
+    "tutor2@demo.gsht": ["id_checked"],
+}
+# (tutor email, rating, comment, session title): each a completed session by Sam.
+REVIEWS = [
+    (
+        "tutor@demo.gsht",
+        5,
+        "Diego made the chain rule finally click. Patient and clear.",
+        "Chain rule practice before my midterm",
+    ),
+    (
+        "tutor@demo.gsht",
+        4,
+        "Good walkthrough of projectile motion, with practice problems.",
+        "Projectile motion walkthrough",
+    ),
+    (
+        "tutor2@demo.gsht",
+        5,
+        "Aisha explained integrals step by step. Highly recommend.",
+        "Integration by parts, explained",
+    ),
+]
+
+
+async def seed_reviews_and_badges(db: AsyncSession, ids: dict[str, str]) -> None:
+    """Idempotent: one completed session + review per REVIEWS row, then refresh ratings."""
+    student = ids["alumni@demo.gsht"]
+    for email, badges in BADGES.items():
+        for b in badges:
+            await db.execute(
+                text(
+                    "insert into tutor_badges(tutor_id, badge) values (:t, :b)"
+                    " on conflict do nothing"
+                ),
+                {"t": ids[email], "b": b},
+            )
+    for email, rating, comment, title in REVIEWS:
+        tutor = ids[email]
+        done = await db.scalar(
+            text("select 1 from tasks where student_id = :s and title = :t"),
+            {"s": student, "t": title},
+        )
+        if done:
+            continue
+        task_id = await db.scalar(
+            text(
+                "insert into tasks(student_id, subject, title, description, budget_cents,"
+                " status, hired_tutor_id, honor_code_ack, created_at)"
+                " values (:s, 'Mathematics', :t, 'A finished demo session.', 1800,"
+                " 'completed', :tu, true, now() - interval '3 days') returning id"
+            ),
+            {"s": student, "t": title, "tu": tutor},
+        )
+        await db.execute(
+            text(
+                "insert into reviews(task_id, student_id, tutor_id, rating, comment, created_at)"
+                " values (:task, :s, :tu, :r, :c, now() - interval '2 days')"
+            ),
+            {"task": task_id, "s": student, "tu": tutor, "r": rating, "c": comment},
+        )
+    for tutor in {ids[e] for e, *_ in REVIEWS}:
+        await db.execute(
+            text(
+                "update tutor_profiles set"
+                " rating_avg = coalesce((select avg(rating) from reviews"
+                "   where tutor_id = :t and hidden_at is null), 0),"
+                " rating_count = (select count(*) from reviews"
+                "   where tutor_id = :t and hidden_at is null)"
+                " where user_id = :t"
+            ),
+            {"t": tutor},
+        )
 
 
 async def ensure_auth_user(client: httpx.AsyncClient, email: str) -> str:
@@ -87,6 +166,7 @@ async def main(reset: bool) -> None:
             await db.execute(
                 text(
                     "truncate audit_logs, ai_usage, ai_messages, ai_chats, disputes, reviews, "
+                    "tutor_badges, "
                     "message_translations, messages, conversations, subscriptions, transfers, "
                     "payment_events, provider_events, tips, payments, bids, task_files, tasks, "
                     "tutor_documents, policy_acceptances restart identity cascade"
@@ -94,8 +174,10 @@ async def main(reset: bool) -> None:
             )
             await db.commit()
             print(f"pruned {await prune_non_demo_users(client, db)} non-demo accounts")
+        ids: dict[str, str] = {}
         for email, role, name, lang, tstatus in ACCOUNTS:
             uid = await ensure_auth_user(client, email)
+            ids[email] = uid
             await db.execute(
                 text(
                     "insert into profiles(id, role, display_name, preferred_language) "
@@ -138,6 +220,7 @@ async def main(reset: bool) -> None:
                     {"id": uid, "p": policy, "v": VERSIONS[policy], "n": name, "e": email},
                 )
             print(f"seeded {role:8} {email}")
+        await seed_reviews_and_badges(db, ids)
         await db.commit()
     await reset_engine()
     print(f"password for all demo accounts: {DEMO_PASSWORD}")

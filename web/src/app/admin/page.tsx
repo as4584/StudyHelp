@@ -18,6 +18,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { TrustAdmin } from "@/components/trust-admin";
 import { api, money, type Schemas } from "@/lib/api";
 
 type Revenue = Schemas["RevenueOut"];
@@ -171,6 +172,8 @@ export default function OperationsPage() {
             </ul>
           )}
         </Section>
+
+        <TrustAdmin />
 
         <Section title="Payments" className="lg:col-span-2">
           {payments.length === 0 ? (

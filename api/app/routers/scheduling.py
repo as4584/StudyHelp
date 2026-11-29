@@ -31,7 +31,7 @@ from app.schemas.api import (
     SessionProposeIn,
     SlotsOut,
 )
-from app.services import marketplace, scheduling
+from app.services import marketplace, notifications, scheduling
 from app.services.scheduling import Range
 
 router = APIRouter(tags=["scheduling"])
@@ -256,6 +256,22 @@ async def accept_session(task_id: uuid.UUID, user: UserDep, session: SessionDep)
     if s.starts_at <= scheduling.now():
         raise InvalidState("that time has passed, please propose a new one")
     s.status, s.updated_at = "confirmed", scheduling.now()
+    names = {
+        p.id: p.display_name
+        for p in (
+            await session.execute(select(Profile).where(Profile.id.in_([s.student_id, s.tutor_id])))
+        ).scalars()
+    }
+    await notifications.queue_session_reminders(
+        session,
+        task_id=task.id,
+        title=task.title,
+        starts_at=s.starts_at,
+        names={
+            s.student_id: names.get(s.tutor_id, ""),
+            s.tutor_id: names.get(s.student_id, ""),
+        },
+    )
     await session.commit()
     return await _out(session, user, s, task.title)
 

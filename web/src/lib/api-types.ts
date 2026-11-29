@@ -109,6 +109,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All Reviews */
+        get: operations["all_reviews_admin_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reviews/{review_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moderate Review */
+        post: operations["moderate_review_admin_reviews__review_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/stats": {
         parameters: {
             query?: never;
@@ -139,6 +173,26 @@ export interface paths {
         /** Tutors */
         get: operations["tutors_admin_tutors_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tutors/{tutor_id}/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Badges
+         * @description Replace the tutor's verification badges (ID checked, subject tested, background checked).
+         */
+        put: operations["set_badges_admin_tutors__tutor_id__badges_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -397,6 +451,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_me_notifications_get"];
+        /** Set Preferences */
+        put: operations["set_preferences_me_notifications_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/onboard": {
         parameters: {
             query?: never;
@@ -493,6 +565,26 @@ export interface paths {
         get: operations["my_unread_me_unread_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description No sign-in needed: the signed token in the email is the proof.
+         */
+        post: operations["unsubscribe_notifications_unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -818,8 +910,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
+        /** Get Review */
+        get: operations["get_review_tasks__task_id__review_get"];
+        /**
+         * Edit Review
+         * @description Editable for 24 hours after posting; after that the review is final.
+         */
+        put: operations["edit_review_tasks__task_id__review_put"];
         /** Review */
         post: operations["review_tasks__task_id__review_post"];
         delete?: never;
@@ -1081,6 +1178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tutors/{tutor_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tutor Reviews
+         * @description Recent visible reviews of an approved tutor (hidden reviews never appear).
+         */
+        get: operations["tutor_reviews_tutors__tutor_id__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/stripe": {
         parameters: {
             query?: never;
@@ -1102,6 +1219,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminReviewOut */
+        AdminReviewOut: {
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Editable Until */
+            editable_until?: string | null;
+            /** Hidden At */
+            hidden_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rating */
+            rating: number;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Tutor Id
+             * Format: uuid
+             */
+            tutor_id: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** AdminStatsOut */
         AdminStatsOut: {
             /** Disputes Open Now */
@@ -1275,6 +1430,11 @@ export interface components {
             /** Weekday */
             weekday: number;
         };
+        /** BadgesIn */
+        BadgesIn: {
+            /** Badges */
+            badges: ("id_checked" | "subject_tested" | "background_checked")[];
+        };
         /** BidIn */
         BidIn: {
             /** Amount Cents */
@@ -1339,6 +1499,11 @@ export interface components {
             task_id: string;
             /** Tutor Avatar Url */
             tutor_avatar_url: string | null;
+            /**
+             * Tutor Badges
+             * @default []
+             */
+            tutor_badges: string[];
             /**
              * Tutor Id
              * Format: uuid
@@ -1514,6 +1679,28 @@ export interface components {
             /** Translations */
             translations: components["schemas"]["TranslationOut"][];
         };
+        /** NotificationPrefOut */
+        NotificationPrefOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder";
+        };
+        /** NotificationPrefsIn */
+        NotificationPrefsIn: {
+            /** Enabled */
+            enabled: {
+                [key: string]: boolean;
+            };
+        };
+        /** NotificationPrefsOut */
+        NotificationPrefsOut: {
+            /** Items */
+            items: components["schemas"]["NotificationPrefOut"][];
+        };
         /** OnboardIn */
         OnboardIn: {
             /** Bot Token */
@@ -1684,12 +1871,42 @@ export interface components {
             time_zone?: string | null;
         };
         /**
+         * PublicReviewOut
+         * @description A visible review on a tutor's card. No student identity beyond a first name.
+         */
+        PublicReviewOut: {
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rating */
+            rating: number;
+            /**
+             * Student First Name
+             * @default
+             */
+            student_first_name: string;
+        };
+        /**
          * PublicTutorOut
          * @description What students see. Vetting status and payout setup are the tutor's business.
          */
         PublicTutorOut: {
             /** Avatar Url */
             avatar_url?: string | null;
+            /**
+             * Badges
+             * @default []
+             */
+            badges: string[];
             /** Bio */
             bio: string;
             /** Display Name */
@@ -1795,6 +2012,13 @@ export interface components {
             /** Comment */
             comment: string;
             /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Editable Until */
+            editable_until?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -1811,6 +2035,8 @@ export interface components {
              * Format: uuid
              */
             tutor_id: string;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -1914,6 +2140,11 @@ export interface components {
             delivery_note: string | null;
             /** Description */
             description: string;
+            /**
+             * Had Dispute
+             * @default false
+             */
+            had_dispute: boolean;
             /** Hired Tutor Id */
             hired_tutor_id: string | null;
             /**
@@ -2056,6 +2287,16 @@ export interface components {
         UnreadOut: {
             /** Count */
             count: number;
+        };
+        /** UnsubscribeIn */
+        UnsubscribeIn: {
+            /** Token */
+            token: string;
+        };
+        /** UnsubscribeOut */
+        UnsubscribeOut: {
+            /** Kind */
+            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder") | "all";
         };
         /** UploadIn */
         UploadIn: {
@@ -2298,6 +2539,58 @@ export interface operations {
             };
         };
     };
+    all_reviews_admin_reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReviewOut"][];
+                };
+            };
+        };
+    };
+    moderate_review_admin_reviews__review_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                action: "hide" | "unhide";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     stats_admin_stats_get: {
         parameters: {
             query?: never;
@@ -2336,6 +2629,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicTutorOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_badges_admin_tutors__tutor_id__badges_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tutor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Validation Error */
@@ -2855,6 +3183,59 @@ export interface operations {
             };
         };
     };
+    get_preferences_me_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
+            };
+        };
+    };
+    set_preferences_me_notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPrefsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     onboard_me_onboard_post: {
         parameters: {
             query?: never;
@@ -2990,6 +3371,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+        };
+    };
+    unsubscribe_notifications_unsubscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3623,6 +4037,72 @@ export interface operations {
             };
         };
     };
+    get_review_tasks__task_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_review_tasks__task_id__review_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     review_tasks__task_id__review_post: {
         parameters: {
             query?: never;
@@ -4175,6 +4655,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tutor_reviews_tutors__tutor_id__reviews_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tutor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReviewOut"][];
                 };
             };
             /** @description Validation Error */

@@ -206,3 +206,42 @@ async def test_profile_time_zone(flow: Flow) -> None:
     assert r.status_code == 422
     r = await flow.client.patch("/me", headers=flow.student.h, json={"time_zone": ""})
     assert r.json()["profile"]["time_zone"] is None
+
+
+async def test_confirmed_session_emails_a_reminder_15_minutes_before(flow: Flow) -> None:
+    from app.providers.email import FakeEmailProvider, get_email_provider
+    from app.services import notifications
+
+    mail = get_email_provider()
+    assert isinstance(mail, FakeEmailProvider)
+    await flow.to("paid")
+    await set_availability(flow)
+    r = await flow.client.put(
+        "/me/notifications", headers=flow.student.h, json={"enabled": {"session_reminder": False}}
+    )
+    assert r.status_code == 200
+    first, second = (await slots(flow))[:2]
+
+    async def book(at: str) -> datetime:
+        r = await flow.client.put(session(flow), headers=flow.student.h, json={"starts_at": at})
+        assert r.status_code == 200, r.text
+        r = await flow.client.post(session(flow) + "/accept", headers=flow.tutor.h)
+        assert r.status_code == 200, r.text
+        return datetime.fromisoformat(at)
+
+    def reminders() -> list:  # type: ignore[type-arg]
+        return [m for m in mail.sent if "15 min" in m.subject]  # tutor reads Spanish
+
+    start = await book(first)
+    mail.sent.clear()
+    await notifications.deliver_due(now=start - timedelta(minutes=20))
+    assert reminders() == []  # not due yet
+    # Moved to a later slot: the old reminder must not go out at the old time.
+    start2 = await book(second)
+    await notifications.deliver_due(now=start - timedelta(minutes=14))
+    assert reminders() == []
+    await notifications.deliver_due(now=start2 - timedelta(minutes=14))
+    got = reminders()
+    # The student switched reminders off; only the tutor gets one, linking to the call.
+    assert [m.to for m in got] == [f"{flow.tutor.id}@t"], [m.to for m in got]
+    assert f"/tasks/{flow.task_id}/call" in got[0].text

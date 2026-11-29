@@ -24,10 +24,11 @@ from app.models.entities import (
     Message,
     MessageTranslation,
     Profile,
+    Task,
 )
 from app.observability.logging import event
 from app.providers.translation import TranslationError, TranslationProvider
-from app.services import rate_limits
+from app.services import notifications, rate_limits
 
 log = logging.getLogger("chat")
 
@@ -98,6 +99,18 @@ async def send_message(
     source = user.profile.preferred_language
     msg = Message(conversation_id=conv.id, sender_id=user.id, body=body, source_language=source)
     session.add(msg)
+    await session.flush()
+    task = await session.get(Task, conv.task_id)
+    assert task is not None
+    await notifications.notify_message(
+        session,
+        recipient_id=other_id,
+        sender_name=user.profile.display_name,
+        title=task.title,
+        task_id=task.id,
+        conversation_id=conv.id,
+        message_id=msg.id,
+    )
     await session.commit()  # the original is durable before any provider call
 
     results: list[MessageTranslation] = []

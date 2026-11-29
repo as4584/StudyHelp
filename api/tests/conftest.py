@@ -135,7 +135,8 @@ async def database() -> AsyncIterator[None]:
 
 
 TABLES = (
-    "audit_logs, ai_usage, ai_messages, ai_chats, disputes, reviews, message_translations, "
+    "audit_logs, ai_usage, ai_messages, ai_chats, disputes, reviews, tutor_badges, "
+    "message_translations, notification_outbox, notification_preferences, "
     "conversation_reads, messages, conversations, subscriptions, transfers, payment_events, "
     "provider_events, tips, "
     "task_sessions, tutor_availability, tutor_blocked_dates, "
@@ -158,9 +159,11 @@ async def db() -> AsyncIterator[asyncpg.Connection]:
 @pytest.fixture
 async def client() -> AsyncIterator[httpx.AsyncClient]:
     from app.main import create_app
+    from app.providers.email import get_email_provider
     from app.providers.payments import get_gateway
 
     get_gateway.cache_clear()
+    get_email_provider.cache_clear()  # a fresh fake outbox per test
     app = create_app()
     app.dependency_overrides[get_verifier] = test_verifier
     transport = httpx.ASGITransport(app=app)

@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -6,7 +7,7 @@ from sqlalchemy import exists, select
 
 from app.api.dependencies import SessionDep, StudentDep, TutorDep, UserDep
 from app.core.errors import Forbidden
-from app.models.entities import Profile, Review, TutorProfile
+from app.models.entities import Dispute, Profile, Review, TutorProfile
 from app.routers.avatars import avatar_link, avatar_version
 from app.schemas.api import (
     BidIn,
@@ -21,7 +22,7 @@ from app.schemas.api import (
     TaskIn,
     TaskOut,
 )
-from app.services import chat, marketplace
+from app.services import chat, marketplace, reviews
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -59,7 +60,8 @@ async def list_tasks(
 async def get_task(task_id: uuid.UUID, user: UserDep, session: SessionDep) -> TaskOut:
     task = await marketplace.get_visible_task(session, user, task_id)
     reviewed = await session.scalar(select(exists().where(Review.task_id == task.id)))
-    update: dict[str, object] = {"reviewed": bool(reviewed)}
+    disputed = await session.scalar(select(exists().where(Dispute.task_id == task.id)))
+    update: dict[str, object] = {"reviewed": bool(reviewed), "had_dispute": bool(disputed)}
     # The call page's Chat badge: only for a participant of this session's conversation.
     if c := (await chat.summaries(session, user.id, [task.id])).get(task.id):
         update |= {
@@ -99,6 +101,7 @@ async def list_bids(
             )
         ).all()
     }
+    badges = await reviews.badges_for(session, set(rows))
     out = []
     for b in bids:
         row = rows[b.tutor_id]
@@ -111,6 +114,7 @@ async def list_bids(
                 tutor_rating_count=row[2],
                 tutor_main_subject=row[4][0] if row[4] else None,
                 tutor_years_experience=row[5],
+                tutor_badges=badges[b.tutor_id],
             )
         )
     return out
@@ -138,12 +142,34 @@ async def deliver(
     return TaskOut.model_validate(await marketplace.deliver(session, tutor, task_id, body.note))
 
 
+def _review_out(rev: Review, user_id: uuid.UUID) -> ReviewOut:
+    out = ReviewOut.model_validate(rev)
+    until = rev.created_at + reviews.REVIEW_EDIT_WINDOW
+    if rev.student_id == user_id and rev.hidden_at is None and until > datetime.now(UTC):
+        out = out.model_copy(update={"editable_until": until})
+    return out
+
+
 @router.post("/{task_id}/review", response_model=ReviewOut, status_code=201)
 async def review(
     task_id: uuid.UUID, body: ReviewIn, student: StudentDep, session: SessionDep
 ) -> ReviewOut:
-    rev = await marketplace.review(session, student, task_id, body.rating, body.comment)
-    return ReviewOut.model_validate(rev)
+    rev = await reviews.create(session, student, task_id, body.rating, body.comment)
+    return _review_out(rev, student.id)
+
+
+@router.put("/{task_id}/review", response_model=ReviewOut)
+async def edit_review(
+    task_id: uuid.UUID, body: ReviewIn, student: StudentDep, session: SessionDep
+) -> ReviewOut:
+    """Editable for 24 hours after posting; after that the review is final."""
+    rev = await reviews.edit(session, student, task_id, body.rating, body.comment)
+    return _review_out(rev, student.id)
+
+
+@router.get("/{task_id}/review", response_model=ReviewOut)
+async def get_review(task_id: uuid.UUID, user: UserDep, session: SessionDep) -> ReviewOut:
+    return _review_out(await reviews.for_task(session, user, task_id), user.id)
 
 
 @router.post("/{task_id}/disputes", response_model=DisputeOut, status_code=201)
