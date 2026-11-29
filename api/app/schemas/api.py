@@ -176,6 +176,8 @@ class PublicTutorOut(TutorOut):
 
     display_name: str
     avatar_url: str | None = None
+    badges: list[str] = []  # admin-granted verification badges
+
     # Languages the tutor speaks (their own language today). Chat translates either way.
     languages: list[str] = []
     status: str = Field(default="approved", exclude=True)
@@ -231,6 +233,7 @@ class TaskOut(ORM):
     delivery_note: str | None
     created_at: datetime
     reviewed: bool = False  # set on the single-task read: the student has left their review
+    had_dispute: bool = False  # set on the single-task read: such tasks cannot be reviewed
     # Set on the "mine" list, only for the caller's own conversations (participants only).
     unread_count: int = 0  # messages from the other person since the caller last viewed the chat
     chat_opened: bool = False  # the caller has viewed this chat at least once
@@ -265,6 +268,7 @@ class BidWithTutorOut(BidOut):
     tutor_rating_count: int
     tutor_main_subject: str | None = None
     tutor_years_experience: int | None = None
+    tutor_badges: list[str] = []
 
 
 class HireIn(BaseModel):
@@ -275,9 +279,16 @@ class DeliverIn(BaseModel):
     note: Text(1, 5000)  # type: ignore[valid-type]
 
 
+REVIEW_COMMENT_MAX = 1000
+Badge = Literal["id_checked", "subject_tested", "background_checked"]
+
+
 class ReviewIn(BaseModel):
     rating: int = Field(ge=1, le=5)
-    comment: str = Field(default="", max_length=2000)
+    # Trimmed first, so a comment of only spaces is stored as "".
+    comment: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=REVIEW_COMMENT_MAX)
+    ] = ""
 
 
 class ReviewOut(ORM):
@@ -286,6 +297,28 @@ class ReviewOut(ORM):
     tutor_id: uuid.UUID
     rating: int
     comment: str
+    created_at: datetime
+    updated_at: datetime | None = None
+    editable_until: datetime | None = None  # set for the review's own student while editable
+
+
+class PublicReviewOut(ORM):
+    """A visible review on a tutor's card. No student identity beyond a first name."""
+
+    id: uuid.UUID
+    rating: int
+    comment: str
+    created_at: datetime
+    student_first_name: str = ""
+
+
+class AdminReviewOut(ReviewOut):
+    student_id: uuid.UUID
+    hidden_at: datetime | None = None
+
+
+class BadgesIn(BaseModel):
+    badges: list[Badge] = Field(max_length=3)
 
 
 class DisputeIn(BaseModel):
