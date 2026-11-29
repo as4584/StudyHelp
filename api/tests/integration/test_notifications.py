@@ -224,6 +224,7 @@ async def test_preferences_default_on_by_role(flow: Flow, make_user: UserFactory
         "task_delivered": True,
         "dispute_opened": True,
         "dispute_resolved": True,
+        "session_reminder": True,
     }
     r = await flow.client.get("/me/notifications", headers=flow.tutor.h)
     assert {i["kind"] for i in r.json()["items"]} >= {"hired", "payment_received"}

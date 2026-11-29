@@ -189,6 +189,17 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -398,6 +409,102 @@
           "created_at"
         ],
         "title": "AuditOut",
+        "type": "object"
+      },
+      "AvailabilityIn": {
+        "properties": {
+          "blocked_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 366,
+            "title": "Blocked Dates",
+            "type": "array"
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityRange"
+            },
+            "maxItems": 70,
+            "title": "Ranges",
+            "type": "array"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "ranges"
+        ],
+        "title": "AvailabilityIn",
+        "type": "object"
+      },
+      "AvailabilityOut": {
+        "properties": {
+          "blocked_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Blocked Dates",
+            "type": "array"
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityRange"
+            },
+            "title": "Ranges",
+            "type": "array"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
+          }
+        },
+        "required": [
+          "time_zone",
+          "ranges",
+          "blocked_dates"
+        ],
+        "title": "AvailabilityOut",
+        "type": "object"
+      },
+      "AvailabilityRange": {
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$",
+            "title": "Start",
+            "type": "string"
+          },
+          "weekday": {
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "title": "AvailabilityRange",
         "type": "object"
       },
       "BadgesIn": {
@@ -935,7 +1042,8 @@
               "new_message",
               "task_delivered",
               "dispute_opened",
-              "dispute_resolved"
+              "dispute_resolved",
+              "session_reminder"
             ],
             "title": "Kind",
             "type": "string"
@@ -962,7 +1070,8 @@
                 "new_message",
                 "task_delivered",
                 "dispute_opened",
-                "dispute_resolved"
+                "dispute_resolved",
+                "session_reminder"
               ]
             },
             "title": "Enabled",
@@ -1360,6 +1469,17 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -1411,6 +1531,18 @@
               }
             ],
             "title": "Preferred Language"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
           }
         },
         "title": "ProfilePatch",
@@ -1792,6 +1924,105 @@
           "created_at"
         ],
         "title": "ReviewOut",
+        "type": "object"
+      },
+      "SessionOut": {
+        "properties": {
+          "can_accept": {
+            "title": "Can Accept",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "other_name": {
+            "title": "Other Name",
+            "type": "string"
+          },
+          "proposed_by_me": {
+            "title": "Proposed By Me",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "task_title",
+          "starts_at",
+          "ends_at",
+          "status",
+          "proposed_by_me",
+          "can_accept",
+          "other_name"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "SessionProposeIn": {
+        "properties": {
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at"
+        ],
+        "title": "SessionProposeIn",
+        "type": "object"
+      },
+      "SlotsOut": {
+        "properties": {
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "slots": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "tutor_time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutor Time Zone"
+          }
+        },
+        "required": [
+          "tutor_time_zone",
+          "duration_minutes",
+          "slots"
+        ],
+        "title": "SlotsOut",
         "type": "object"
       },
       "TaskDraftOut": {
@@ -2374,7 +2605,8 @@
                   "new_message",
                   "task_delivered",
                   "dispute_opened",
-                  "dispute_resolved"
+                  "dispute_resolved",
+                  "session_reminder"
                 ],
                 "type": "string"
               },
@@ -3782,6 +4014,77 @@
         ]
       }
     },
+    "/me/availability": {
+      "get": {
+        "operationId": "get_availability_me_availability_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Availability",
+        "tags": [
+          "scheduling"
+        ]
+      },
+      "put": {
+        "description": "Replace the tutor's weekly ranges and blocked dates. Booked sessions are kept.",
+        "operationId": "put_availability_me_availability_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Availability",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
     "/me/notifications": {
       "get": {
         "operationId": "get_preferences_me_notifications_get",
@@ -3990,6 +4293,37 @@
         "summary": "Guardian Consent",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/me/sessions": {
+      "get": {
+        "description": "Upcoming (or in-progress) scheduled sessions, soonest first.",
+        "operationId": "my_sessions_me_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "title": "Response My Sessions Me Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Sessions",
+        "tags": [
+          "scheduling"
         ]
       }
     },
@@ -5197,6 +5531,246 @@
         "summary": "Edit Review",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/tasks/{task_id}/session": {
+      "get": {
+        "operationId": "get_session_tasks__task_id__session_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Session Tasks  Task Id  Session Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Session",
+        "tags": [
+          "scheduling"
+        ]
+      },
+      "put": {
+        "description": "Propose a time (or move the current one). The other person then accepts it.",
+        "operationId": "propose_session_tasks__task_id__session_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionProposeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Propose Session",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/tasks/{task_id}/session/accept": {
+      "post": {
+        "operationId": "accept_session_tasks__task_id__session_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Session",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
+    "/tasks/{task_id}/slots": {
+      "get": {
+        "operationId": "get_slots_tasks__task_id__slots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "first day, in the tutor's zone",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "first day, in the tutor's zone",
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 14,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Slots",
+        "tags": [
+          "scheduling"
         ]
       }
     },

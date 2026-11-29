@@ -99,6 +99,8 @@ async def patch_me(body: ProfilePatch, user: UserDep, session: SessionDep) -> Me
         profile.preferred_language = body.preferred_language
     if body.avatar_url is not None:
         profile.avatar_url = body.avatar_url or None
+    if body.time_zone is not None:
+        profile.time_zone = body.time_zone or None
     await session.commit()
     return await _me(session, profile)
 

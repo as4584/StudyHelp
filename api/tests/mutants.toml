@@ -424,3 +424,28 @@ file = "app/routers/notifications.py"
 old = 'if not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):'
 new = "if False:"
 why = "the cron endpoint requires its secret"
+
+# ---------------------------------------------------------------- scheduling
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "if task.hired_tutor_id is None or user.id not in (task.student_id, task.hired_tutor_id):"
+new = "if task.hired_tutor_id is None:"
+why = "only the student and the hired tutor can see or book the session"
+
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "        if starts not in slots:"
+new = "        if False:"
+why = "students book only the tutor's open slots"
+
+[[mutant]]
+file = "app/services/scheduling.py"
+old = "if end.astimezone(zone).replace(tzinfo=None) > range_end:"
+new = "if end.astimezone(zone).replace(tzinfo=None) > range_end + timedelta(hours=1):"
+why = "a slot's real end (in local time, across a DST change) stays inside the range"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "and int(current.starts_at.timestamp()) == int(ts)"
+new = "and True"
+why = "a reminder for a moved session is never sent at the old time"

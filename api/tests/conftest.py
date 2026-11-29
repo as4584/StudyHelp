@@ -139,6 +139,7 @@ TABLES = (
     "message_translations, notification_outbox, notification_preferences, "
     "conversation_reads, messages, conversations, subscriptions, transfers, payment_events, "
     "provider_events, tips, "
+    "task_sessions, tutor_availability, tutor_blocked_dates, "
     "payments, bids, task_files, video_sessions, task_whiteboards, tasks, tutor_documents, "
     "tutor_profiles, "
     "policy_acceptances, profiles"

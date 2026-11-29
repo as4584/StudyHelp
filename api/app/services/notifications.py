@@ -42,6 +42,7 @@ KINDS: dict[str, tuple[str, ...]] = {
     "task_delivered": ("student",),
     "dispute_opened": ("student", "tutor"),
     "dispute_resolved": ("student", "tutor"),
+    "session_reminder": ("student", "tutor"),
 }
 ALL = "all"
 MAX_ATTEMPTS = 5
@@ -133,6 +134,18 @@ TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
             "Se resolvió la disputa en “{title}”",
             "Nuestro equipo resolvió la disputa en “{title}”: {name}.",
             "Abrir la solicitud",
+        ),
+    },
+    "session_reminder": {
+        "en": (
+            "Your session starts in 15 minutes",
+            "Your session with {name} for “{title}” starts in 15 minutes.",
+            "Join the call",
+        ),
+        "es": (
+            "Tu sesión empieza en 15 minutos",
+            "Tu sesión con {name} para “{title}” empieza en 15 minutos.",
+            "Unirte a la llamada",
         ),
     },
 }
@@ -378,6 +391,8 @@ async def notify_message(
 async def _should_skip(session: AsyncSession, row: NotificationOutbox) -> bool:
     if not await _enabled(session, row.user_id, row.kind):
         return True  # switched off or unsubscribed after it was queued
+    if row.kind == "session_reminder" and not await _reminder_still_valid(session, row):
+        return True  # the session moved or is no longer confirmed
     if row.conversation_id is not None:
         last_read = await session.scalar(
             select(ConversationRead.last_read_at).where(
@@ -436,6 +451,48 @@ async def deliver_due(
     except Exception as exc:  # never let a background send surface as a request error
         event(log, "email.delivery_crashed", logging.ERROR, error=type(exc).__name__)
     return counts
+
+
+REMINDER_LEAD = timedelta(minutes=15)
+
+
+def reminder_key(task_id: uuid.UUID, starts_at: datetime, user_id: uuid.UUID) -> str:
+    return f"session_reminder:{task_id}:{int(starts_at.timestamp())}:{user_id}"
+
+
+async def _reminder_still_valid(session: AsyncSession, row: NotificationOutbox) -> bool:
+    from app.models.entities import TaskSession
+
+    _, task_id, ts, _ = row.dedupe_key.split(":")
+    current = await session.get(TaskSession, uuid.UUID(task_id))
+    return (
+        current is not None
+        and current.status == "confirmed"
+        and int(current.starts_at.timestamp()) == int(ts)
+    )
+
+
+async def queue_session_reminders(
+    session: AsyncSession,
+    *,
+    task_id: uuid.UUID,
+    title: str,
+    starts_at: datetime,
+    names: dict[uuid.UUID, str],
+) -> None:
+    """One reminder per person, due 15 minutes before a confirmed session. If the session is
+    moved later, the old reminder is skipped at delivery and a new one is queued."""
+    delay = (starts_at - REMINDER_LEAD - datetime.now(UTC)).total_seconds()
+    for user_id, other in names.items():
+        await notify(
+            session,
+            user_id=user_id,
+            kind="session_reminder",
+            dedupe_key=reminder_key(task_id, starts_at, user_id),
+            params={"name": other, "title": title},
+            link_path=f"/tasks/{task_id}/call",
+            delay_s=max(0, int(delay)),
+        )
 
 
 def _outgoing(row: NotificationOutbox) -> OutgoingEmail:

@@ -35,6 +35,17 @@ MessageBody = Annotated[
 # as a page (.exe, .html, .svg) can be stored and handed out behind a signed link.
 
 
+def check_zone(v: str) -> str:
+    """A real IANA time zone name, or a 422."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        ZoneInfo(v)
+    except (ZoneInfoNotFoundError, ValueError) as e:
+        raise ValueError("unknown time zone") from e
+    return v
+
+
 def Text(min_length: int = 1, max_length: int = 5000) -> object:
     """Free text that must say something: surrounding spaces are trimmed before the length
     checks, so a field of only spaces is refused."""
@@ -126,6 +137,13 @@ class ProfilePatch(BaseModel):
     preferred_language: str | None = Field(default=None, pattern=LANG_PATTERN)
     # A 256px JPEG from the photo picker is ~15-40 KB; this sits in every bid and tutor card.
     avatar_url: str | None = Field(default=None, max_length=100000, pattern=AVATAR_PATTERN)
+    # An IANA zone name; "" clears it (the browser's zone is used instead).
+    time_zone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("time_zone")
+    @classmethod
+    def _zone(cls, v: str | None) -> str | None:
+        return check_zone(v) if v else v
 
 
 class TutorApplicationIn(BaseModel):
@@ -191,6 +209,7 @@ class ProfileOut(ORM):
     preferred_language: str
     is_active: bool
     avatar_url: str | None = None
+    time_zone: str | None = None
 
 
 class MeOut(BaseModel):
@@ -595,6 +614,7 @@ NotificationKind = Literal[
     "task_delivered",
     "dispute_opened",
     "dispute_resolved",
+    "session_reminder",
 ]
 
 
@@ -620,3 +640,64 @@ class UnsubscribeIn(BaseModel):
 class UnsubscribeOut(BaseModel):
     # The email type that was turned off, or "all".
     kind: NotificationKind | Literal["all"]
+
+
+# ---------------------------------------------------------------- scheduling
+HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")]
+
+
+class AvailabilityRange(BaseModel):
+    weekday: int = Field(ge=0, le=6)  # 0 = Monday
+    start: HHMM  # wall-clock time in the tutor's zone
+    end: HHMM
+
+    @model_validator(mode="after")
+    def _order(self) -> "AvailabilityRange":
+        if self.start >= self.end:
+            raise ValueError("each range must end after it starts")
+        return self
+
+
+class AvailabilityIn(BaseModel):
+    time_zone: str = Field(max_length=64)
+    ranges: list[AvailabilityRange] = Field(max_length=70)
+    blocked_dates: list[date] = Field(default_factory=list, max_length=366)
+
+    @field_validator("time_zone")
+    @classmethod
+    def _zone(cls, v: str) -> str:
+        return check_zone(v)
+
+
+class AvailabilityOut(BaseModel):
+    time_zone: str | None
+    ranges: list[AvailabilityRange]
+    blocked_dates: list[date]
+
+
+class SlotsOut(BaseModel):
+    tutor_time_zone: str | None
+    duration_minutes: int
+    slots: list[datetime]  # UTC start times, open and in the future
+
+
+class SessionProposeIn(BaseModel):
+    starts_at: datetime  # must carry an offset; stored in UTC
+
+    @field_validator("starts_at")
+    @classmethod
+    def _aware(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            raise ValueError("include a time zone offset")
+        return v
+
+
+class SessionOut(BaseModel):
+    task_id: uuid.UUID
+    task_title: str
+    starts_at: datetime
+    ends_at: datetime
+    status: str  # pending | confirmed
+    proposed_by_me: bool
+    can_accept: bool  # the other person proposed it and it is still pending
+    other_name: str
