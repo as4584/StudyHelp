@@ -40,6 +40,7 @@ from app.models.entities import (
 )
 from app.observability.logging import event
 from app.providers.payments.base import PaymentGateway
+from app.services import notifications
 from app.services.audit import audit
 from app.services.fees import split_payment, validate_tip
 from app.services.marketplace import accepted_amount, get_visible_task
@@ -486,6 +487,19 @@ async def _on_checkout_completed(
         assert task is not None
         ensure_transition(task.status, "paid")
         task.status = "paid"
+        student = await session.get(Profile, payment.student_id)
+        await notifications.notify(
+            session,
+            user_id=payment.tutor_id,
+            kind="payment_received",
+            dedupe_key=f"payment:{payment.id}",
+            params=notifications.params(
+                name=student.display_name if student else "Your student",
+                title=task.title,
+                amount=notifications.money(payment.tutor_net_cents),
+            ),
+            link_path=f"/tasks/{task.id}",
+        )
         _ledger(
             session,
             "payment.held",
