@@ -13,6 +13,7 @@ import { UNREAD_EVENT, UNREAD_POLL_MS } from "@/lib/unread";
 import { BUSINESS } from "@/content/site";
 
 import { useAuth } from "./auth";
+import { HolidayTheme } from "./holiday";
 import { WebsiteLanguagePicker } from "./website-language";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; match?: RegExp };
@@ -116,9 +117,16 @@ const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|unsubscribe$
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { session } = useAuth();
-  if (BARE.test(path) || !session) return <PublicFrame signedIn={!!session}>{children}</PublicFrame>;
+  if (BARE.test(path) || !session)
+    return (
+      <>
+        <HolidayTheme />
+        <PublicFrame signedIn={!!session}>{children}</PublicFrame>
+      </>
+    );
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[232px_1fr]">
+      <HolidayTheme />
       <Sidebar />
       <MobileBar />
       <div className="min-w-0">

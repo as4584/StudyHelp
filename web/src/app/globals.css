@@ -246,6 +246,28 @@ p {
 }
 
 /*
+ * Winter holiday theme (December 1 – January 6), switched on by <HolidayTheme /> through
+ * html[data-holiday]; turn it off with NEXT_PUBLIC_HOLIDAY_THEME=off. Page background only: a thin
+ * cranberry-to-pine band along the top, a faint warm wash and a sparse starlight pattern. Cards keep
+ * their white sheets and text colours are unchanged, so contrast stays as designed.
+ */
+html[data-holiday] body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(90deg, #9f1d2b 0%, #b8473a 30%, #2f6b4f 70%, #1f5640 100%),
+    radial-gradient(ellipse 70% 45% at 12% -5%, rgb(47 107 79 / 0.09), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 92% 0%, rgb(159 29 43 / 0.07), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%2394a3b8' fill-opacity='.22'%3E%3Cpath d='M24 18l1.2 3 3 1.2-3 1.2L24 27l-1.2-3.6-3-1.2 3-1.2z'/%3E%3Ccircle cx='96' cy='40' r='1.2'/%3E%3Ccircle cx='140' cy='96' r='1'/%3E%3Cpath d='M110 120l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z'/%3E%3Ccircle cx='48' cy='110' r='1.1'/%3E%3Ccircle cx='70' cy='150' r='.9'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:
+    100% 3px,
+    100% 100%,
+    100% 100%,
+    160px 160px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-attachment: fixed;
+}
+
+/*
  * Touch screens: every control a thumb has to hit is at least 44x44 CSS px (Apple HIG,
  * WCAG 2.5.5). Only for coarse pointers, so mouse layouts keep their density. Links inside
  * running text keep their size, as WCAG allows. Checked by e2e/touch-targets.spec.ts.
