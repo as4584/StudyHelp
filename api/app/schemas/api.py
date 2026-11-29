@@ -194,6 +194,8 @@ class PublicTutorOut(TutorOut):
 
     display_name: str
     avatar_url: str | None = None
+    # Languages the tutor speaks (their own language today). Chat translates either way.
+    languages: list[str] = []
     status: str = Field(default="approved", exclude=True)
     payouts_enabled: bool = Field(default=False, exclude=True)
 
@@ -226,6 +228,8 @@ class TaskIn(BaseModel):
     language: str = Field(default="en", pattern=LANG_PATTERN)
     level: Level = "college"
     honor_code_ack: bool
+    # "Book again": send the request only to a tutor this student has finished a session with.
+    invited_tutor_id: uuid.UUID | None = None
 
     _budget = field_validator("budget_cents")(_session_price)
 
@@ -242,6 +246,7 @@ class TaskOut(ORM):
     status: str
     hired_tutor_id: uuid.UUID | None
     accepted_bid_id: uuid.UUID | None
+    invited_tutor_id: uuid.UUID | None = None
     delivery_note: str | None
     created_at: datetime
     reviewed: bool = False  # set on the single-task read: the student has left their review
@@ -517,6 +522,23 @@ class RevenueOut(BaseModel):
     refunded_cents: int
     tips_cents: int
     payments_count: int
+
+
+class AdminStatsWindowOut(BaseModel):
+    days: int
+    signups: dict[str, int]  # by role: student / tutor / admin
+    tasks_posted: int
+    sessions_completed: int
+    gross_paid_cents: int  # payments taken (held, released or refunded) in the window
+    platform_fees_cents: int  # fees on payments released in the window
+    refunded_cents: int
+    disputes_opened: int
+    disputes_resolved: int
+
+
+class AdminStatsOut(BaseModel):
+    disputes_open_now: int
+    windows: list[AdminStatsWindowOut]
 
 
 class PolicyAcceptanceOut(ORM):

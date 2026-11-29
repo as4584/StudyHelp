@@ -6,14 +6,14 @@ so a 9:00 rule stays 9:00 across DST. Booked sessions are stored in UTC. A tutor
 two overlapping live sessions: an exclusion constraint enforces it, whatever the app does.
 
 Revision ID: 0013_scheduling
-Revises: 0011_conversation_reads
+Revises: 0016_discovery
 Create Date: 2026-11-28
 """
 
 from alembic import op
 
 revision = "0013_scheduling"
-down_revision = "0011_conversation_reads"
+down_revision = "0016_discovery"
 branch_labels = None
 depends_on = None
 

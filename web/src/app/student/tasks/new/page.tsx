@@ -65,9 +65,12 @@ function NewTaskForm() {
   const [title, setTitle] = useState(q.get("title") ?? "");
   const [description, setDescription] = useState(q.get("description") ?? "");
   const [moreSubjects, setMoreSubjects] = useState(false);
-  const [level, setLevel] = useState("");
-  const [language, setLanguage] = useState("en");
-  const [budget, setBudget] = useState("20");
+  // "Book again": the request goes straight to a tutor the student has worked with.
+  const invitedTutor = q.get("tutor");
+  const invitedName = q.get("tutor_name");
+  const [level, setLevel] = useState(q.get("level") ?? "");
+  const [language, setLanguage] = useState(q.get("language") ?? "en");
+  const [budget, setBudget] = useState(q.get("budget") ?? "20");
   const [ack, setAck] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const { pending, error, run } = useAction();
@@ -88,6 +91,7 @@ function NewTaskForm() {
               language,
               budget_cents: budgetCents,
               honor_code_ack: ack,
+              invited_tutor_id: invitedTutor || null,
             },
           });
           if (file) await uploadToSignedUrl(`/tasks/${task.id}/files`, file, "rubric");
@@ -102,7 +106,12 @@ function NewTaskForm() {
           <h1 className="mt-3 max-w-[16ch] font-serif text-[2.4rem] leading-[1.04] font-medium tracking-[-0.03em] sm:text-[3.25rem]">
             Describe what you&apos;re stuck on.
           </h1>
-          {fromAi ? (
+          {invitedTutor ? (
+            <p className="mt-4 max-w-[52ch] text-[16px] text-ink-2" data-testid="book-again-note">
+              This request goes only to {invitedName || "your tutor"}. They&apos;ll send you an offer, and nobody else
+              sees it.
+            </p>
+          ) : fromAi ? (
             <p className="mt-4 flex max-w-[52ch] items-start gap-2 text-[16px] text-ink-2">
               <Sparkles size={17} strokeWidth={1.75} className="mt-0.5 shrink-0 text-tutor" aria-hidden />
               We carried over your AI tutor conversation, so your tutor sees exactly where you got stuck.
@@ -125,7 +134,7 @@ function NewTaskForm() {
               placeholder="e.g. Calculus"
               onChange={(e) => setSubject(e.target.value)}
             />
-            <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick picks">
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick picks">
               {[...QUICK_SUBJECTS, ...(moreSubjects ? MORE_SUBJECTS : [])].map((s) => {
                 const on = subject.toLowerCase() === s.toLowerCase();
                 const a = accentFor(s);
@@ -218,7 +227,7 @@ function NewTaskForm() {
             />
           </Step>
 
-          <Step n="07" title="Budget" hint="You'll see tutors' offers before paying anything.">
+          <Step n="07" title="Budget" hint="Sessions are $15–$25. You'll see tutors' offers before paying anything.">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-36">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[16px] text-muted">
@@ -240,6 +249,7 @@ function NewTaskForm() {
                 <button
                   key={b}
                   type="button"
+                  aria-pressed={Number(budget) === b}
                   onClick={() => setBudget(String(b))}
                   className={`tnum h-9 rounded-full border px-3.5 text-[14px] font-semibold transition-colors ${
                     Number(budget) === b
@@ -261,7 +271,7 @@ function NewTaskForm() {
                 <h2 className="font-serif text-[1.75rem] leading-tight font-medium tracking-[-0.02em]">
                   Learning, not shortcuts.
                 </h2>
-                <p className="mt-3 max-w-[56ch] font-serif text-[17px] leading-relaxed text-ink-2">
+                <p id="honor-pledge" className="mt-3 max-w-[56ch] font-serif text-[17px] leading-relaxed text-ink-2">
                   I&apos;m asking for tutoring and explanations to help me learn. I won&apos;t submit a tutor&apos;s
                   work as my own, and I won&apos;t share school login credentials.
                 </p>
@@ -274,6 +284,7 @@ function NewTaskForm() {
                 >
                   <input
                     type="checkbox"
+                    aria-describedby="honor-pledge"
                     className="size-[18px] accent-[#0f766e]"
                     checked={ack}
                     onChange={(e) => setAck(e.target.checked)}
