@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { GuardianAccess } from "@/components/guardian-access";
 import { UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { PathHistory, SessionPath } from "@/components/study-path";
@@ -124,6 +125,8 @@ export default function StudyDesk() {
         <Progress view={view} />
         <AskTutor premium={me.premium} />
       </div>
+
+      <GuardianAccess />
     </div>
   );
 }

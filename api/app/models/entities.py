@@ -162,6 +162,41 @@ class TaskWhiteboard(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SessionRecap(Base):
+    """A short recap of one tutoring task: drafted by the LLM, edited and shared by the tutor."""
+
+    __tablename__ = "session_recaps"
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tasks.id"), primary_key=True
+    )
+    topics: Mapped[str] = mapped_column(Text, default="")
+    next_steps: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String, default="draft")
+    generated_by: Mapped[str] = mapped_column(String, default="")
+    generations: Mapped[int] = mapped_column(Integer, default=0)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GuardianLink(Base):
+    """A student's invite to a parent/guardian (by email) and, once accepted, the link."""
+
+    __tablename__ = "guardian_links"
+    id: Mapped[uuid.UUID] = _pk()
+    student_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    guardian_email: Mapped[str] = mapped_column(Text)
+    guardian_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String, default="pending")
+    created_at: Mapped[datetime] = _created()
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class TutorAvailability(Base):
     """A weekly open range in the tutor's own time zone, as wall-clock minutes from midnight."""
 
@@ -445,7 +480,10 @@ class NotificationOutbox(Base):
 
     __tablename__ = "notification_outbox"
     id: Mapped[uuid.UUID] = _pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    # None: sent to an address with no account yet (a guardian invite).
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
     kind: Mapped[str] = mapped_column(String)
     dedupe_key: Mapped[str] = mapped_column(String, unique=True)
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(

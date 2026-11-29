@@ -307,6 +307,67 @@ old = 'if data.startswith(b"%PDF-"):'
 new = 'if data.startswith(b"%"):'
 why = "file type comes from the real PDF signature"
 
+# ---------------------------------------------------------------- session recaps / guardians
+[[mutant]]
+file = "app/services/recaps.py"
+old = "    if task.hired_tutor_id is None or user.id != task.hired_tutor_id:\n        raise Forbidden"
+new = "    if False:\n        raise Forbidden"
+why = "only the hired tutor writes the recap"
+
+[[mutant]]
+file = "app/services/recaps.py"
+old = "    if recap is not None and recap.status == \"shared\":\n        raise InvalidState"
+new = "    if False:\n        raise InvalidState"
+why = "a shared recap is final"
+
+[[mutant]]
+file = "app/services/recaps.py"
+old = "    if user.id == task.hired_tutor_id:\n        return out(recap, can_edit(user, task, recap))\n    return None"
+new = "    return out(recap, can_edit(user, task, recap))"
+why = "drafts are visible to the tutor only"
+
+[[mutant]]
+file = "app/services/recaps.py"
+old = "recap.generations >= MAX_GENERATIONS_PER_TASK"
+new = "recap.generations > MAX_GENERATIONS_PER_TASK"
+why = "redrafts are capped per task"
+
+[[mutant]]
+file = "app/services/recaps.py"
+old = "if (used or 0) >= RECAPS_PER_DAY:"
+new = "if (used or 0) > RECAPS_PER_DAY:"
+why = "recap drafts are capped per tutor per day"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "        or _norm(link.guardian_email) != _norm(guardian.email)\n"
+new = ""
+why = "only the invited email can accept"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "    if student_id not in await _linked(session, guardian):\n        raise NotFound"
+new = "    if False:\n        raise NotFound"
+why = "a guardian sees only their linked child"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "GuardianLink.guardian_id == guardian.id, GuardianLink.status == \"active\""
+new = "GuardianLink.status == \"active\""
+why = "links belong to one guardian"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "if link is None or link.student_id != student.id or link.status == \"revoked\":"
+new = "if link is None or link.status == \"revoked\":"
+why = "only the student revokes their own links"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    elif user.role != \"admin\":\n        # Guardians"
+new = "    elif False:\n        # Guardians"
+why = "guardians never list tasks"
+
 # ---------------------------------------------------------------- reviews and badges
 [[mutant]]
 file = "app/services/reviews.py"

@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.dependencies import ClaimsDep, SessionDep, TutorDep, UserDep
+from app.api.dependencies import ClaimsDep, CurrentUser, SessionDep, TutorDep, UserDep
+from app.core.errors import DomainError
 from app.models.entities import Profile, TutorProfile
 from app.routers.avatars import avatar_link, avatar_version
 from app.schemas.api import (
@@ -21,11 +22,21 @@ from app.schemas.api import (
     TutorApplicationIn,
     TutorOut,
 )
-from app.services import bot_check, policies, reviews
+from app.services import bot_check, guardians, policies, reviews
 from app.services.audit import audit
 from app.services.payments import is_premium
 
 router = APIRouter(tags=["profile"])
+
+
+async def _invite_consenting_guardian(session: SessionDep, user: CurrentUser) -> None:
+    """A guardian who consented for a minor is invited to follow their sessions (read-only)."""
+    p = user.profile
+    if p.role == "student" and p.guardian_email and (await policies.status(session, p)).minor:
+        try:
+            await guardians.invite(session, user, p.guardian_email)
+        except DomainError:  # e.g. the invite limit: consent itself already succeeded
+            await session.rollback()
 
 
 async def _me(session: SessionDep, profile: Profile) -> MeOut:
@@ -65,7 +76,8 @@ async def onboard(
     session.add(profile)
     try:
         await session.flush()
-        await policies.accept(session, profile, claims.email, body.policy)
+        if body.policy is not None and body.role != "guardian":
+            await policies.accept(session, profile, claims.email, body.policy)
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
@@ -79,6 +91,7 @@ async def accept_policy(body: PolicyAcceptIn, user: UserDep, session: SessionDep
     consent for a student under 18."""
     await policies.accept(session, user.profile, user.email, body)
     await session.commit()
+    await _invite_consenting_guardian(session, user)
     return await _me(session, user.profile)
 
 
@@ -87,6 +100,7 @@ async def guardian_consent(body: GuardianConsentIn, user: UserDep, session: Sess
     """A parent/guardian's consent for a student under 18, given after sign-up."""
     await policies.guardian_consent(session, user.profile, user.email, body)
     await session.commit()
+    await _invite_consenting_guardian(session, user)
     return await _me(session, user.profile)
 
 

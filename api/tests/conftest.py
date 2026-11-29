@@ -137,6 +137,7 @@ async def database() -> AsyncIterator[None]:
 TABLES = (
     "audit_logs, ai_usage, ai_messages, ai_chats, disputes, reviews, tutor_badges, "
     "message_translations, notification_outbox, notification_preferences, "
+    "session_recaps, guardian_links, "
     "conversation_reads, messages, conversations, subscriptions, transfers, payment_events, "
     "provider_events, tips, "
     "task_sessions, tutor_availability, tutor_blocked_dates, "

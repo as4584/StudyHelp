@@ -124,3 +124,4 @@ def require_role(*roles: str) -> Callable[..., Awaitable[CurrentUser]]:
 StudentDep = Annotated[CurrentUser, Depends(require_role("student"))]
 TutorDep = Annotated[CurrentUser, Depends(require_role("tutor"))]
 AdminDep = Annotated[CurrentUser, Depends(require_role("admin"))]
+GuardianDep = Annotated[CurrentUser, Depends(require_role("guardian"))]

@@ -30,6 +30,7 @@ ACCOUNTS = [
     ("admin@demo.gsht", "admin", "Jordan Ellis", "en", None),
     # A past student whose finished sessions give the demo tutors real reviews.
     ("alumni@demo.gsht", "student", "Sam Okafor", "en", None),
+    ("guardian@demo.gsht", "guardian", "Lani Chen", "en", None),
 ]
 
 # Demo tutors' verification badges (admin-granted in the real flow).
@@ -169,7 +170,7 @@ async def main(reset: bool) -> None:
                     "tutor_badges, "
                     "message_translations, messages, conversations, subscriptions, transfers, "
                     "payment_events, provider_events, tips, payments, bids, task_files, tasks, "
-                    "tutor_documents, policy_acceptances restart identity cascade"
+                    "tutor_documents, policy_acceptances, guardian_links restart identity cascade"
                 )
             )
             await db.commit()

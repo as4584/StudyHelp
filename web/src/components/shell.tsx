@@ -26,6 +26,7 @@ const NAV: Record<string, NavItem[]> = {
   ],
   tutor: [{ href: "/tutor", label: "Tutor desk", icon: Inbox, match: /^\/(tutor|tasks\/)/ }],
   admin: [{ href: "/admin", label: "Operations", icon: Scale, match: /^\/(admin|tasks\/)/ }],
+  guardian: [{ href: "/guardian", label: "Family", icon: Users }],
 };
 
 export function Mark({ className = "" }: { className?: string }) {
@@ -47,7 +48,7 @@ function useNav() {
   const path = usePathname();
   const items = (me && NAV[me.profile.role]) || [];
   const isActive = (i: NavItem) => (i.match ? i.match.test(path) : path === i.href);
-  const unread = useUnread(!!me && me.profile.role !== "admin", path);
+  const unread = useUnread(!!me && me.profile.role !== "admin" && me.profile.role !== "guardian", path);
   // The desk (the item that owns /tasks/) carries the unread dot.
   const hasDot = (i: NavItem) => unread > 0 && !!i.match?.test("/tasks/x");
   return { items, isActive, unread, hasDot };

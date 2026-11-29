@@ -136,6 +136,23 @@ TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
             "Abrir la solicitud",
         ),
     },
+    # Sent to an email address, not an account: the parent may not have signed up yet.
+    "guardian_invite": {
+        "en": (
+            "{name} invited you to follow their tutoring sessions",
+            "{name} would like you to see their StudyHelp sessions: when they are, how they "
+            "went and what they cost. You won't see their private messages. Sign up or sign in "
+            "with this email address ({email}) and accept the invite.",
+            "See the invite",
+        ),
+        "es": (
+            "{name} te invitó a seguir sus sesiones de tutoría",
+            "{name} quiere que veas sus sesiones en StudyHelp: cuándo son, cómo fueron y cuánto "
+            "costaron. No verás sus mensajes privados. Regístrate o inicia sesión con este correo "
+            "({email}) y acepta la invitación.",
+            "Ver la invitación",
+        ),
+    },
     "session_reminder": {
         "en": (
             "Your session starts in 15 minutes",
@@ -152,17 +169,23 @@ TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
 CHROME = {
     "en": {
         "hi": "Hi {name},",
+        "hi_anon": "Hi,",
         "manage": "Choose which emails you get",
         "unsubscribe": "Unsubscribe from these emails",
         "why": "You're getting this because you have a StudyHelp account.",
+        "invited": "You're getting this because a StudyHelp student entered this address. "
+        "If you don't know them, ignore this email; nothing else will be sent.",
         "release": "the payment was released to the tutor",
         "refund": "the payment was refunded to the student",
     },
     "es": {
         "hi": "Hola {name}:",
+        "hi_anon": "Hola:",
         "manage": "Elige qué correos recibes",
         "unsubscribe": "Darte de baja de estos correos",
         "why": "Recibes este correo porque tienes una cuenta en StudyHelp.",
+        "invited": "Recibes este correo porque un estudiante de StudyHelp escribió esta "
+        "dirección. Si no lo conoces, ignora este correo; no te enviaremos nada más.",
         "release": "el pago se liberó al tutor",
         "refund": "el pago se reembolsó al estudiante",
     },
@@ -182,9 +205,17 @@ def money(cents: int) -> str:
 
 
 def render(
-    kind: str, lang: str, *, recipient: str, params: dict[str, str], link: str, unsubscribe: str
+    kind: str,
+    lang: str,
+    *,
+    recipient: str,
+    params: dict[str, str],
+    link: str,
+    unsubscribe: str | None,
 ) -> tuple[str, str, str]:
-    """Return (subject, plain text, html). Every user-supplied value is escaped in the HTML."""
+    """Return (subject, plain text, html). Every user-supplied value is escaped in the HTML.
+    `unsubscribe=None`: an email to an address with no account (a one-off invite), so the
+    footer explains why it came instead of linking to preferences."""
     lang = _lang(lang)
     subject_t, line_t, button_t = TEMPLATES[kind][lang]
     c = CHROME[lang]
@@ -192,11 +223,14 @@ def render(
     plain = {k: " ".join(v.split()) for k, v in params.items()}  # no header/line injection
     subject = subject_t.format(**plain)[:200]
     line, button = line_t.format(**plain), button_t.format(**plain)
-    hi = c["hi"].format(name=" ".join(recipient.split()))
-    body = (
-        f"{hi}\n\n{line}\n\n{button}: {link}\n\n—\n{c['why']}\n"
-        f"{c['manage']}: {prefs}\n{c['unsubscribe']}: {unsubscribe}\n"
+    name = " ".join(recipient.split())
+    hi = c["hi"].format(name=name) if name else c["hi_anon"]
+    footer = (
+        f"{c['why']}\n{c['manage']}: {prefs}\n{c['unsubscribe']}: {unsubscribe}\n"
+        if unsubscribe is not None
+        else f"{c['invited']}\n"
     )
+    body = f"{hi}\n\n{line}\n\n{button}: {link}\n\n—\n{footer}"
     esc = {k: html.escape(v) for k, v in plain.items()}
     a = 'style="color:#555"'
     page = (
@@ -207,10 +241,14 @@ def render(
         'color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">'
         f"{button_t.format(**esc)}</a></p>"
         '<hr style="border:none;border-top:1px solid #ddd">'
-        f'<p style="font-size:12px;color:#555">{html.escape(c["why"])}<br>'
-        f'<a href="{html.escape(prefs)}" {a}>{html.escape(c["manage"])}</a> · '
-        f'<a href="{html.escape(unsubscribe)}" {a}>{html.escape(c["unsubscribe"])}</a></p>'
-        "</body></html>"
+        + (
+            f'<p style="font-size:12px;color:#555">{html.escape(c["why"])}<br>'
+            f'<a href="{html.escape(prefs)}" {a}>{html.escape(c["manage"])}</a> · '
+            f'<a href="{html.escape(unsubscribe)}" {a}>{html.escape(c["unsubscribe"])}</a></p>'
+            if unsubscribe is not None
+            else f'<p style="font-size:12px;color:#555">{html.escape(c["invited"])}</p>'
+        )
+        + "</body></html>"
     )
     return subject, body, page
 
@@ -344,6 +382,43 @@ async def notify(
     return queued
 
 
+async def notify_address(
+    session: AsyncSession,
+    *,
+    to_email: str,
+    kind: str,
+    dedupe_key: str,
+    params: dict[str, str],
+    link_path: str,
+    lang: str = "en",
+) -> bool:
+    """Queue one email to an address that may have no account yet (a guardian invite).
+    No preferences apply (there is no account to hold them); `dedupe_key` keeps it to one."""
+    link = f"{get_settings().web_base_url.rstrip('/')}{link_path}"
+    subject, body, page = render(
+        kind, lang, recipient="", params=params, link=link, unsubscribe=None
+    )
+    stmt = (
+        pg_insert(NotificationOutbox)
+        .values(
+            user_id=None,
+            kind=kind,
+            dedupe_key=dedupe_key,
+            to_email=to_email,
+            subject=subject,
+            text_body=body,
+            html_body=page,
+            send_after=func.now(),
+        )
+        .on_conflict_do_nothing(index_elements=["dedupe_key"])
+        .returning(NotificationOutbox.id)
+    )
+    queued = (await session.execute(stmt)).scalar_one_or_none() is not None
+    if queued:
+        _schedule_delivery(session)
+    return queued
+
+
 async def notify_message(
     session: AsyncSession,
     *,
@@ -389,6 +464,8 @@ async def notify_message(
 
 
 async def _should_skip(session: AsyncSession, row: NotificationOutbox) -> bool:
+    if row.user_id is None:
+        return False  # an address-only email (guardian invite): no account, no preferences
     if not await _enabled(session, row.user_id, row.kind):
         return True  # switched off or unsubscribed after it was queued
     if row.kind == "session_reminder" and not await _reminder_still_valid(session, row):
@@ -496,13 +573,17 @@ async def queue_session_reminders(
 
 
 def _outgoing(row: NotificationOutbox) -> OutgoingEmail:
-    unsub = unsubscribe_link(row.user_id, row.kind)
+    headers = (
+        {"List-Unsubscribe": f"<{unsubscribe_link(row.user_id, row.kind)}>"}
+        if row.user_id is not None
+        else {}
+    )
     return OutgoingEmail(
         to=row.to_email,
         subject=row.subject,
         text=row.text_body,
         html=row.html_body,
-        headers={"List-Unsubscribe": f"<{unsub}>"},
+        headers=headers,
     )
 
 
