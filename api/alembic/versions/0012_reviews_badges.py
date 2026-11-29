@@ -8,14 +8,14 @@ tutor_badges: internal table (RLS forced, no browser grants). Only admins grant 
 through FastAPI; students see them on tutor cards and offers.
 
 Revision ID: 0012_reviews_badges
-Revises: 0011_conversation_reads
+Revises: 0016_discovery
 Create Date: 2026-11-28
 """
 
 from alembic import op
 
 revision = "0012_reviews_badges"
-down_revision = "0011_conversation_reads"
+down_revision = "0016_discovery"
 branch_labels = None
 depends_on = None
 

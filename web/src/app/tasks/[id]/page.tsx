@@ -329,7 +329,7 @@ function StudentActions({
         </ActionSheet>
       ) : (
         <ActionSheet title={`Choose a tutor — ${bids.length} ${bids.length === 1 ? "offer" : "offers"}`}>
-          <ul className="divide-y divide-rule" aria-label="Bids">
+          <ul className="divide-y divide-rule" aria-label="Offers">
             {bids.map((b) => (
               <li key={b.id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
@@ -442,6 +442,26 @@ function StudentActions({
             tutorName={firstName(accepted?.tutor_name, "your tutor")}
           />
         )}
+        {task.hired_tutor_id && (
+          <div className="enter border-t border-rule pt-4">
+            <p className="mb-2 text-[14px] text-ink-2">
+              Want another session with {accepted?.tutor_name ?? "this tutor"}? Send them a new request directly.
+            </p>
+            <Link
+              href={`/student/tasks/new?${new URLSearchParams({
+                tutor: task.hired_tutor_id,
+                tutor_name: accepted?.tutor_name ?? "",
+                subject: task.subject,
+                level: task.level,
+                language: task.language,
+                budget: String(Math.round((accepted?.amount_cents ?? task.budget_cents) / 100)),
+              })}`}
+              className="tap inline-flex min-h-11 w-full items-center justify-center rounded-[8px] bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2"
+            >
+              Book again with {accepted?.tutor_name ?? "this tutor"}
+            </Link>
+          </div>
+        )}
         {/* Tipping is open any time after the session, as often as the student likes. */}
         <div className="enter border-t border-rule pt-4">
           <p className="mb-2 text-[14px] font-semibold text-ink">Say thanks with a tip — 100% goes to your tutor</p>
@@ -534,15 +554,16 @@ function TutorActions({
               onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
-          <textarea
-            className={`${inputCls} min-h-24`}
-            placeholder="How you'll help — your approach and availability"
-            aria-label="Message to the student"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
+          <Field label="Message to the student">
+            <textarea
+              className={`${inputCls} min-h-24`}
+              placeholder="How you'll help — your approach and availability"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </Field>
           <Button type="submit" className="w-full" disabled={a.pending} loading={a.pending}>
-            Submit bid
+            Send offer
           </Button>
         </form>
       </ActionSheet>
@@ -551,7 +572,7 @@ function TutorActions({
     body = (
       <ActionSheet title="Your offer is in" tone="muted">
         <p className="tnum text-[15px] text-ink-2">
-          You bid {money(myBid.amount_cents)} — <Badge status={myBid.status} />
+          You offered {money(myBid.amount_cents)} — <Badge status={myBid.status} />
         </p>
       </ActionSheet>
     );

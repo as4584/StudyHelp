@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import exists, func, select
@@ -9,6 +9,7 @@ from app.api.dependencies import ClaimsDep, SessionDep, TutorDep, UserDep
 from app.models.entities import Profile, TutorProfile
 from app.routers.avatars import avatar_link, avatar_version
 from app.schemas.api import (
+    LANG_PATTERN,
     GuardianConsentIn,
     MeOut,
     OnboardIn,
@@ -140,27 +141,53 @@ async def submit_application(
     return TutorOut.model_validate(tp)
 
 
+TutorSort = Literal["recommended", "price_low", "price_high", "experience", "newest"]
+
+
 @router.get("/tutors", response_model=list[PublicTutorOut])
 async def list_tutors(
     session: SessionDep,
     _: UserDep,
     request: Request,
     subject: str | None = None,
+    language: Annotated[str | None, Query(pattern=LANG_PATTERN)] = None,
+    min_rate_cents: Annotated[int | None, Query(ge=0)] = None,
+    max_rate_cents: Annotated[int | None, Query(ge=0)] = None,
+    q: Annotated[str | None, Query(max_length=80)] = None,
+    sort: TutorSort = "recommended",
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[PublicTutorOut]:
+    """Browse approved, active tutors with filters. Every order ends on user_id so pages
+    never repeat or skip a tutor. "recommended" ranks by rating today; when reviews grow
+    richer it is the one place to change the ranking."""
+    order = {
+        "recommended": (TutorProfile.rating_avg.desc(), TutorProfile.rating_count.desc()),
+        "price_low": (TutorProfile.hourly_rate_cents.asc(),),
+        "price_high": (TutorProfile.hourly_rate_cents.desc(),),
+        "experience": (TutorProfile.years_experience.desc().nulls_last(),),
+        "newest": (TutorProfile.created_at.desc(),),
+    }[sort]
     stmt = (
-        select(TutorProfile, Profile.display_name, avatar_version)
+        select(TutorProfile, Profile.display_name, Profile.preferred_language, avatar_version)
         .join(Profile, Profile.id == TutorProfile.user_id)
         .where(TutorProfile.status == "approved", Profile.is_active)
-        .order_by(
-            TutorProfile.rating_avg.desc(),
-            TutorProfile.rating_count.desc(),
-            TutorProfile.user_id,  # stable order, so pages never repeat or skip a tutor
-        )
+        .order_by(*order, TutorProfile.user_id)
         .limit(limit)
         .offset(offset)
     )
+    if language:
+        stmt = stmt.where(Profile.preferred_language == language)
+    if min_rate_cents is not None:
+        stmt = stmt.where(TutorProfile.hourly_rate_cents >= min_rate_cents)
+    if max_rate_cents is not None:
+        stmt = stmt.where(TutorProfile.hourly_rate_cents <= max_rate_cents)
+    if q and q.strip():
+        # Plain substring match on the name; % and _ are escaped so they match literally.
+        needle = q.strip().lower()
+        for ch in ("\\", "%", "_"):
+            needle = needle.replace(ch, "\\" + ch)
+        stmt = stmt.where(func.lower(Profile.display_name).like(f"%{needle}%", escape="\\"))
     if subject and subject.strip():
         # Case-insensitive: "math" finds a tutor who listed "Math".
         listed = func.unnest(TutorProfile.subjects).table_valued("s").render_derived()
@@ -172,7 +199,7 @@ async def list_tutors(
             )
         )
     rows = (await session.execute(stmt)).all()
-    badges = await reviews.badges_for(session, {tp.user_id for tp, _, _ in rows})
+    badges = await reviews.badges_for(session, {r[0].user_id for r in rows})
     return [
         PublicTutorOut.model_validate(
             {
@@ -180,9 +207,10 @@ async def list_tutors(
                 "display_name": n,
                 "avatar_url": avatar_link(request, tp.user_id, av),
                 "badges": badges[tp.user_id],
+                "languages": [lang],
             }
         )
-        for tp, n, av in rows
+        for tp, n, lang, av in rows
     ]
 
 

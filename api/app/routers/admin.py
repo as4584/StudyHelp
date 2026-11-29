@@ -19,6 +19,8 @@ from app.providers.payments import get_gateway
 from app.providers.payments.base import PaymentGateway
 from app.schemas.api import (
     AdminReviewOut,
+    AdminStatsOut,
+    AdminStatsWindowOut,
     AdminUserOut,
     AuditOut,
     BadgesIn,
@@ -156,6 +158,18 @@ async def payments(_: AdminDep, session: SessionDep) -> list[PaymentOut]:
 async def revenue(_: AdminDep, session: SessionDep) -> RevenueOut:
     s = await admin_service.revenue_summary(session, get_settings().platform_fee_bps)
     return RevenueOut(**s.__dict__)
+
+
+@router.get("/stats", response_model=AdminStatsOut)
+async def stats(_: AdminDep, session: SessionDep) -> AdminStatsOut:
+    """Dashboard numbers over the last 7 and 30 days. Read-only."""
+    return AdminStatsOut(
+        disputes_open_now=await admin_service.open_disputes(session),
+        windows=[
+            AdminStatsWindowOut.model_validate(await admin_service.window_stats(session, d))
+            for d in (7, 30)
+        ],
+    )
 
 
 @router.get("/audit", response_model=list[AuditOut])
