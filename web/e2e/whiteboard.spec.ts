@@ -74,3 +74,37 @@ test("student and tutor share a whiteboard; outsiders cannot", async ({ browser,
   );
   expect(res.status()).toBeGreaterThanOrEqual(400);
 });
+
+test("an image added to the board reaches the other person within a few seconds", async ({
+  browser,
+  page: initial,
+}) => {
+  const viewport = initial.viewportSize();
+  const student = await login(browser, "student@demo.gsht", viewport);
+  const tutor = await login(browser, "tutor@demo.gsht", viewport);
+  const taskId = await paidSession(student, tutor);
+
+  const tutorBoard = await openBoard(tutor, taskId);
+  const board = await openBoard(student, taskId);
+
+  // Drop a small PNG onto the student's canvas, the way a file dragged from the desktop lands.
+  await board.locator("canvas.interactive").evaluate(async (canvas) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 40;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#3366cc";
+    g.fillRect(0, 0, 40, 40);
+    const blob: Blob = await new Promise((ok) => c.toBlob((b) => ok(b!), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "diagram.png", { type: "image/png" }));
+    const r = canvas.getBoundingClientRect();
+    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    canvas.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt, ...at }));
+  });
+
+  // It used to take 5+ seconds; the image now saves at once and the open board picks it up fast.
+  await expect(tutorBoard).toHaveAttribute("data-received-images", "1", { timeout: 4_500 });
+  const saved = await call(tutor, `/tasks/${taskId}/whiteboard`);
+  expect(saved.scene.elements.some((e: { type: string }) => e.type === "image")).toBeTruthy();
+  expect(Object.keys(saved.scene.files ?? {})).toHaveLength(1);
+});

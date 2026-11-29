@@ -4,14 +4,14 @@ Both tables are internal: FastAPI reads and writes them; browser roles get no gr
 forced). `dedupe_key` makes each event's email unique, so retries never send it twice.
 
 Revision ID: 0015_notifications
-Revises: 0011_conversation_reads
+Revises: 0012_reviews_badges
 Create Date: 2026-11-28
 """
 
 from alembic import op
 
 revision = "0015_notifications"
-down_revision = "0011_conversation_reads"
+down_revision = "0012_reviews_badges"
 branch_labels = None
 depends_on = None
 

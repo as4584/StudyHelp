@@ -18,6 +18,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { TrustAdmin } from "@/components/trust-admin";
 import { api, money, type Schemas } from "@/lib/api";
 
 type Revenue = Schemas["RevenueOut"];
@@ -27,6 +28,7 @@ type Payment = Schemas["PaymentOut"];
 type User = Schemas["AdminUserOut"];
 type Audit = Schemas["AuditOut"];
 type Acceptance = Schemas["PolicyAcceptanceOut"];
+type Stats = Schemas["AdminStatsOut"];
 
 export default function OperationsPage() {
   const { me } = useRequireRole("admin");
@@ -85,6 +87,8 @@ export default function OperationsPage() {
         lede={`Commission ${rev.fee_bps / 100}% · ${rev.payments_count} ${rev.payments_count === 1 ? "payment" : "payments"} · ${pending.length} ${pending.length === 1 ? "application" : "applications"} waiting`}
       />
       <ErrorText error={a.error} />
+
+      <PlatformStats />
 
       {/* Revenue: one headline figure, the rest as a quiet ledger line. */}
       <section className="mb-12 grid gap-8 border-b border-rule pb-10 lg:grid-cols-[1fr_2fr]">
@@ -168,6 +172,8 @@ export default function OperationsPage() {
             </ul>
           )}
         </Section>
+
+        <TrustAdmin />
 
         <Section title="Payments" className="lg:col-span-2">
           {payments.length === 0 ? (
@@ -499,5 +505,79 @@ function PolicyAcceptances() {
         )}
       </div>
     </Section>
+  );
+}
+
+/** Activity over the last 7 or 30 days. Read-only numbers from the API. */
+function PlatformStats() {
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [days, setDays] = useState(7);
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setStats(await api<Stats>("/admin/stats"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) return <LoadError error={error} onRetry={() => void load()} />;
+  if (!stats) return <Skeleton lines={2} />;
+  const w = stats.windows.find((x) => x.days === days) ?? stats.windows[0];
+  const signups = Object.values(w.signups).reduce((n, v) => n + v, 0);
+  const items: [string, string, string, string?][] = [
+    ["signups", "Sign-ups", String(signups), `${w.signups.student ?? 0} students · ${w.signups.tutor ?? 0} tutors`],
+    ["tasks-posted", "Requests posted", String(w.tasks_posted)],
+    ["sessions-completed", "Sessions completed", String(w.sessions_completed)],
+    ["gross-paid", "Paid by students", money(w.gross_paid_cents)],
+    ["window-fees", "Fees earned", money(w.platform_fees_cents)],
+    ["window-refunded", "Refunded", money(w.refunded_cents)],
+    [
+      "disputes",
+      "Disputes",
+      `${w.disputes_opened} opened · ${w.disputes_resolved} resolved`,
+      `${stats.disputes_open_now} open right now`,
+    ],
+  ];
+  return (
+    <section
+      aria-labelledby="activity-heading"
+      className="mb-12 border-b border-rule pb-10"
+      data-testid="platform-stats"
+    >
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="activity-heading" className="text-[17px] font-semibold text-ink">
+          Activity
+        </h2>
+        <div role="group" aria-label="Time window" className="flex rounded-[8px] border border-rule-strong p-0.5">
+          {[7, 30].map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={days === d}
+              onClick={() => setDays(d)}
+              className={`min-h-10 rounded-[6px] px-3 text-[14px] font-semibold ${days === d ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+            >
+              Last {d} days
+            </button>
+          ))}
+        </div>
+      </div>
+      <dl className="tnum grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+        {items.map(([id, label, value, hint]) => (
+          <div key={id} className="min-w-0">
+            <dt className="text-[13px] text-muted">{label}</dt>
+            <dd className="mt-0.5 text-[18px] font-semibold text-ink" data-testid={`activity-${id}`}>
+              {value}
+            </dd>
+            {hint && <dd className="text-[12px] text-muted">{hint}</dd>}
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

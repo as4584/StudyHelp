@@ -5,10 +5,11 @@ import { Bell, BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users 
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { POLICIES, policyHref } from "@/content/policies";
 import { api } from "@/lib/api";
+import { UNREAD_EVENT, UNREAD_POLL_MS } from "@/lib/unread";
 import { BUSINESS } from "@/content/site";
 
 import { useAuth } from "./auth";
@@ -52,22 +53,43 @@ function useNav() {
   return { items, isActive, unread, hasDot };
 }
 
-/** Unread chat messages across the user's sessions; refreshed on navigation and every 30s. */
+/**
+ * Unread chat messages across the user's sessions. Checked on navigation, every few seconds while
+ * the tab is visible, and straight away when the tab or window comes back into focus. Hidden tabs
+ * don't poll, and only one check runs at a time, so a forgotten tab never hammers the API.
+ */
 function useUnread(enabled: boolean, path: string) {
   const [count, setCount] = useState(0);
+  const last = useRef<number | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    const load = () =>
-      api<{ count: number }>("/me/unread").then(
-        (r) => live && setCount(r.count),
-        () => {}, // the dot is a hint; a failed check just leaves it as it was
-      );
-    void load();
-    const t = setInterval(load, 30_000);
+    let busy = false;
+    const load = () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      api<{ count: number }>("/me/unread")
+        .then(
+          (r) => {
+            if (!live) return;
+            setCount(r.count);
+            // Let an open desk refresh its per-session counts too.
+            if (last.current !== null && last.current !== r.count) window.dispatchEvent(new Event(UNREAD_EVENT));
+            last.current = r.count;
+          },
+          () => {}, // the dot is a hint; a failed check just leaves it as it was
+        )
+        .finally(() => (busy = false));
+    };
+    load();
+    const t = setInterval(load, UNREAD_POLL_MS);
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener("focus", load);
     return () => {
       live = false;
       clearInterval(t);
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener("focus", load);
     };
   }, [enabled, path]);
   return enabled ? count : 0;

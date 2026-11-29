@@ -199,7 +199,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls =
-  "w-full min-h-11 rounded-[6px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink placeholder:text-muted/80 outline-none transition-[border-color,box-shadow] duration-150 focus:border-tutor focus:ring-2 focus:ring-tutor/20 sm:text-[15px]";
+  "w-full min-h-11 rounded-[6px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-tutor focus:ring-2 focus:ring-tutor/20 sm:text-[15px]";
 
 /** A designed file picker (never the browser default) that shows the chosen file. */
 export function FileButton({
@@ -390,6 +390,32 @@ export function Stars({ value, count }: { value: number; count?: number }) {
   );
 }
 
+export const BADGE_LABELS: Record<string, string> = {
+  id_checked: "ID checked",
+  subject_tested: "Subject tested",
+  background_checked: "Background checked",
+};
+
+/** Admin-granted verification badges, shown on tutor cards, offers and profiles. */
+export function VerificationBadges({ badges }: { badges: string[] | undefined }) {
+  if (!badges || badges.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label="Verified">
+      {badges.map((b) => (
+        <li
+          key={b}
+          className="inline-flex items-center gap-1 rounded-full border border-mastery/40 px-2 py-0.5 text-[12px] font-medium text-mastery"
+        >
+          <svg viewBox="0 0 16 16" className="size-3 fill-current" aria-hidden>
+            <path d="M6.5 11.2 3.3 8l1.1-1.1 2.1 2.1 5.1-5.1 1.1 1.1z" />
+          </svg>
+          {BADGE_LABELS[b] ?? b}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Avatar({
   name,
   tone = "muted",
@@ -435,7 +461,7 @@ export function Avatar({
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
       {Array.from({ length: lines }).map((_, i) => (
         <div key={i} className="skeleton h-4" style={{ width: `${88 - i * 17}%` }} />
       ))}

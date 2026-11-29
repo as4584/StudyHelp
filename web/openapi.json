@@ -1,6 +1,167 @@
 {
   "components": {
     "schemas": {
+      "AdminReviewOut": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "editable_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editable Until"
+          },
+          "hidden_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "tutor_id": {
+            "format": "uuid",
+            "title": "Tutor Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "tutor_id",
+          "rating",
+          "comment",
+          "created_at",
+          "student_id"
+        ],
+        "title": "AdminReviewOut",
+        "type": "object"
+      },
+      "AdminStatsOut": {
+        "properties": {
+          "disputes_open_now": {
+            "title": "Disputes Open Now",
+            "type": "integer"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/AdminStatsWindowOut"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disputes_open_now",
+          "windows"
+        ],
+        "title": "AdminStatsOut",
+        "type": "object"
+      },
+      "AdminStatsWindowOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "disputes_opened": {
+            "title": "Disputes Opened",
+            "type": "integer"
+          },
+          "disputes_resolved": {
+            "title": "Disputes Resolved",
+            "type": "integer"
+          },
+          "gross_paid_cents": {
+            "title": "Gross Paid Cents",
+            "type": "integer"
+          },
+          "platform_fees_cents": {
+            "title": "Platform Fees Cents",
+            "type": "integer"
+          },
+          "refunded_cents": {
+            "title": "Refunded Cents",
+            "type": "integer"
+          },
+          "sessions_completed": {
+            "title": "Sessions Completed",
+            "type": "integer"
+          },
+          "signups": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Signups",
+            "type": "object"
+          },
+          "tasks_posted": {
+            "title": "Tasks Posted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "signups",
+          "tasks_posted",
+          "sessions_completed",
+          "gross_paid_cents",
+          "platform_fees_cents",
+          "refunded_cents",
+          "disputes_opened",
+          "disputes_resolved"
+        ],
+        "title": "AdminStatsWindowOut",
+        "type": "object"
+      },
       "AdminUserOut": {
         "properties": {
           "created_at": {
@@ -239,6 +400,28 @@
         "title": "AuditOut",
         "type": "object"
       },
+      "BadgesIn": {
+        "properties": {
+          "badges": {
+            "items": {
+              "enum": [
+                "id_checked",
+                "subject_tested",
+                "background_checked"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Badges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "badges"
+        ],
+        "title": "BadgesIn",
+        "type": "object"
+      },
       "BidIn": {
         "properties": {
           "amount_cents": {
@@ -344,6 +527,14 @@
               }
             ],
             "title": "Tutor Avatar Url"
+          },
+          "tutor_badges": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tutor Badges",
+            "type": "array"
           },
           "tutor_id": {
             "format": "uuid",
@@ -1225,6 +1416,42 @@
         "title": "ProfilePatch",
         "type": "object"
       },
+      "PublicReviewOut": {
+        "description": "A visible review on a tutor's card. No student identity beyond a first name.",
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "student_first_name": {
+            "default": "",
+            "title": "Student First Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rating",
+          "comment",
+          "created_at"
+        ],
+        "title": "PublicReviewOut",
+        "type": "object"
+      },
       "PublicTutorOut": {
         "description": "What students see. Vetting status and payout setup are the tutor's business.",
         "properties": {
@@ -1239,6 +1466,14 @@
             ],
             "title": "Avatar Url"
           },
+          "badges": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
           "bio": {
             "title": "Bio",
             "type": "string"
@@ -1250,6 +1485,14 @@
           "hourly_rate_cents": {
             "title": "Hourly Rate Cents",
             "type": "integer"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
           },
           "levels": {
             "items": {
@@ -1468,7 +1711,7 @@
         "properties": {
           "comment": {
             "default": "",
-            "maxLength": 2000,
+            "maxLength": 1000,
             "title": "Comment",
             "type": "string"
           },
@@ -1491,6 +1734,23 @@
             "title": "Comment",
             "type": "string"
           },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "editable_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editable Until"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1509,6 +1769,18 @@
             "format": "uuid",
             "title": "Tutor Id",
             "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "required": [
@@ -1516,7 +1788,8 @@
           "task_id",
           "tutor_id",
           "rating",
-          "comment"
+          "comment",
+          "created_at"
         ],
         "title": "ReviewOut",
         "type": "object"
@@ -1559,6 +1832,18 @@
           "honor_code_ack": {
             "title": "Honor Code Ack",
             "type": "boolean"
+          },
+          "invited_tutor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited Tutor Id"
           },
           "language": {
             "default": "en",
@@ -1652,6 +1937,11 @@
             "title": "Description",
             "type": "string"
           },
+          "had_dispute": {
+            "default": false,
+            "title": "Had Dispute",
+            "type": "boolean"
+          },
           "hired_tutor_id": {
             "anyOf": [
               {
@@ -1668,6 +1958,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "invited_tutor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited Tutor Id"
           },
           "language": {
             "title": "Language",
@@ -2542,6 +2844,124 @@
         ]
       }
     },
+    "/admin/reviews": {
+      "get": {
+        "operationId": "all_reviews_admin_reviews_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminReviewOut"
+                  },
+                  "title": "Response All Reviews Admin Reviews Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "All Reviews",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/reviews/{review_id}/{action}": {
+      "post": {
+        "operationId": "moderate_review_admin_reviews__review_id___action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "hide",
+                "unhide"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Moderate Review",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/stats": {
+      "get": {
+        "description": "Dashboard numbers over the last 7 and 30 days. Read-only.",
+        "operationId": "stats_admin_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stats",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/tutors": {
       "get": {
         "operationId": "tutors_admin_tutors_get",
@@ -2594,6 +3014,69 @@
           }
         ],
         "summary": "Tutors",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/tutors/{tutor_id}/badges": {
+      "put": {
+        "description": "Replace the tutor's verification badges (ID checked, subject tested, background checked).",
+        "operationId": "set_badges_admin_tutors__tutor_id__badges_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tutor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tutor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BadgesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Set Badges Admin Tutors  Tutor Id  Badges Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Badges",
         "tags": [
           "admin"
         ]
@@ -4557,6 +5040,52 @@
       }
     },
     "/tasks/{task_id}/review": {
+      "get": {
+        "operationId": "get_review_tasks__task_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Review",
+        "tags": [
+          "tasks"
+        ]
+      },
       "post": {
         "operationId": "review_tasks__task_id__review_post",
         "parameters": [
@@ -4609,6 +5138,63 @@
           }
         ],
         "summary": "Review",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "put": {
+        "description": "Editable for 24 hours after posting; after that the review is final.",
+        "operationId": "edit_review_tasks__task_id__review_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Review",
         "tags": [
           "tasks"
         ]
@@ -4818,6 +5404,7 @@
     },
     "/tasks/{task_id}/whiteboard": {
       "get": {
+        "description": "`since`: the version the caller already has. If nothing is newer the scene is left out,\nso the open board can check for the other side's changes often without re-downloading\nevery image each time.",
         "operationId": "get_whiteboard_tasks__task_id__whiteboard_get",
         "parameters": [
           {
@@ -4828,6 +5415,22 @@
               "format": "uuid",
               "title": "Task Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
             }
           }
         ],
@@ -4984,6 +5587,7 @@
     },
     "/tutors": {
       "get": {
+        "description": "Browse approved, active tutors with filters. Every order ends on user_id so pages\nnever repeat or skip a tutor. \"recommended\" ranks by rating today; when reviews grow\nricher it is the one place to change the ranking.",
         "operationId": "list_tutors_tutors_get",
         "parameters": [
           {
@@ -5000,6 +5604,91 @@
                 }
               ],
               "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(en|es|fr|pt|hi|ar|zh|de|it|nl|pl|ro|sv|cs|hu|el|ru|uk|tr|he|fa|ur|bn|pa|gu|mr|ta|te|kn|ml|ne|ko|vi|th|id|ms|tl|sw|ht|ka|hy|km|si)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_rate_cents",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Rate Cents"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_rate_cents",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Rate Cents"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "recommended",
+              "enum": [
+                "recommended",
+                "price_low",
+                "price_high",
+                "experience",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -5232,6 +5921,71 @@
         "tags": [
           "chat",
           "files"
+        ]
+      }
+    },
+    "/tutors/{tutor_id}/reviews": {
+      "get": {
+        "description": "Recent visible reviews of an approved tutor (hidden reviews never appear).",
+        "operationId": "tutor_reviews_tutors__tutor_id__reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tutor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tutor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicReviewOut"
+                  },
+                  "title": "Response Tutor Reviews Tutors  Tutor Id  Reviews Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tutor Reviews",
+        "tags": [
+          "profile"
         ]
       }
     },
