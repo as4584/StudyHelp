@@ -1,7 +1,7 @@
 "use client";
 
 import { ProfilePhoto } from "@/components/profile-photo";
-import { BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
+import { Bell, BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -111,7 +111,7 @@ function UnreadDot({ count }: { count: number }) {
 }
 
 /** Public pages (landing, auth) render without the workspace chrome. */
-const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$)/;
+const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|unsubscribe$)/;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -218,6 +218,14 @@ function Account() {
           {me.premium ? " · Premium" : ""}
         </div>
       </div>
+      <Link
+        href="/settings/notifications"
+        aria-label="Email settings"
+        title="Email settings"
+        className="rounded-[6px] p-2 text-muted transition-colors hover:bg-sunken hover:text-ink"
+      >
+        <Bell size={16} strokeWidth={1.75} aria-hidden />
+      </Link>
       <button
         aria-label="Sign out"
         title="Sign out"
@@ -322,6 +330,13 @@ function MobileAccount() {
   return (
     <div className="flex items-center gap-1">
       <ProfilePhoto />
+      <Link
+        href="/settings/notifications"
+        aria-label="Email settings"
+        className="tap inline-flex size-10 items-center justify-center rounded-[6px] text-muted hover:bg-sunken hover:text-ink"
+      >
+        <Bell size={18} strokeWidth={1.75} aria-hidden />
+      </Link>
       <button
         className="rounded-[6px] px-2 py-2 text-[14px] font-semibold text-muted hover:text-ink"
         onClick={async () => {

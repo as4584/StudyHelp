@@ -921,6 +921,76 @@
         "title": "MessageOut",
         "type": "object"
       },
+      "NotificationPrefOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "offer_received",
+              "hired",
+              "payment_received",
+              "new_message",
+              "task_delivered",
+              "dispute_opened",
+              "dispute_resolved"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ],
+        "title": "NotificationPrefOut",
+        "type": "object"
+      },
+      "NotificationPrefsIn": {
+        "properties": {
+          "enabled": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "offer_received",
+                "hired",
+                "payment_received",
+                "new_message",
+                "task_delivered",
+                "dispute_opened",
+                "dispute_resolved"
+              ]
+            },
+            "title": "Enabled",
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "NotificationPrefsIn",
+        "type": "object"
+      },
+      "NotificationPrefsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationPrefOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "NotificationPrefsOut",
+        "type": "object"
+      },
       "OnboardIn": {
         "properties": {
           "bot_token": {
@@ -2275,6 +2345,51 @@
           "count"
         ],
         "title": "UnreadOut",
+        "type": "object"
+      },
+      "UnsubscribeIn": {
+        "properties": {
+          "token": {
+            "maxLength": 300,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "UnsubscribeIn",
+        "type": "object"
+      },
+      "UnsubscribeOut": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "offer_received",
+                  "hired",
+                  "payment_received",
+                  "new_message",
+                  "task_delivered",
+                  "dispute_opened",
+                  "dispute_resolved"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "all",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "UnsubscribeOut",
         "type": "object"
       },
       "UploadIn": {
@@ -3667,6 +3782,76 @@
         ]
       }
     },
+    "/me/notifications": {
+      "get": {
+        "operationId": "get_preferences_me_notifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Preferences",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "set_preferences_me_notifications_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPrefsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Preferences",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/me/onboard": {
       "post": {
         "description": "Create the caller's profile, together with their policy acceptance. The id always comes\nfrom the verified token. A bot check token is required: no profile, no use of the app.",
@@ -3833,6 +4018,48 @@
         "tags": [
           "chat",
           "files"
+        ]
+      }
+    },
+    "/notifications/unsubscribe": {
+      "post": {
+        "description": "No sign-in needed: the signed token in the email is the proof.",
+        "operationId": "unsubscribe_notifications_unsubscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe",
+        "tags": [
+          "notifications"
         ]
       }
     },

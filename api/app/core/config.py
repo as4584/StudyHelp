@@ -1,5 +1,6 @@
 """Typed runtime configuration. Every setting comes from the environment."""
 
+import hashlib
 from functools import lru_cache
 from typing import Literal
 
@@ -100,6 +101,34 @@ class Settings(BaseSettings):
     tasks_per_day: int = 0
     turnstile_verify_url: str = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
     turnstile_timeout_s: float = 5.0
+
+    # Email notifications. SMTP is used only when all five are set; otherwise mail is recorded
+    # by the fake provider (nothing leaves the machine).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    # Signs unsubscribe links. Falls back to SUPABASE_SECRET_KEY, then a key derived from the
+    # (secret) database URL, so no extra setting is needed to deploy.
+    notifications_secret: str = ""
+    # Protects the scheduled endpoint (Vercel cron sends "Authorization: Bearer <CRON_SECRET>").
+    cron_secret: str = ""
+    # Chat emails: wait this long (and skip if read meanwhile); at most one per chat per window.
+    notify_message_delay_s: int = Field(default=300, ge=0)
+    notify_message_window_s: int = Field(default=1800, ge=60)
+
+    @property
+    def smtp_configured(self) -> bool:
+        return all(
+            (self.smtp_host, self.smtp_port, self.smtp_user, self.smtp_password, self.smtp_from)
+        )
+
+    @property
+    def notifications_signing_key(self) -> str:
+        if self.notifications_secret or self.supabase_secret_key:
+            return self.notifications_secret or self.supabase_secret_key
+        return hashlib.sha256(f"unsubscribe:{self.database_url}".encode()).hexdigest()
 
     @property
     def turnstile_secret(self) -> str:
