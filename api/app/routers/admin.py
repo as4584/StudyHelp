@@ -12,13 +12,18 @@ from app.models.entities import (
     Payment,
     PolicyAcceptance,
     Profile,
+    Review,
     TutorProfile,
 )
 from app.providers.payments import get_gateway
 from app.providers.payments.base import PaymentGateway
 from app.schemas.api import (
+    AdminReviewOut,
+    AdminStatsOut,
+    AdminStatsWindowOut,
     AdminUserOut,
     AuditOut,
+    BadgesIn,
     DisputeOut,
     PaymentOut,
     PolicyAcceptanceOut,
@@ -28,6 +33,7 @@ from app.schemas.api import (
     TutorOut,
 )
 from app.services import admin as admin_service
+from app.services import reviews
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 GatewayDep = Annotated[PaymentGateway, Depends(get_gateway)]
@@ -65,12 +71,44 @@ async def tutors(
             .limit(500)
         )
     ).all()
+    badges = await reviews.badges_for(session, {tp.user_id for tp, _ in rows})
     return [
         PublicTutorOut.model_validate(
-            {**TutorOut.model_validate(tp).model_dump(), "display_name": n}
+            {
+                **TutorOut.model_validate(tp).model_dump(),
+                "display_name": n,
+                "badges": badges[tp.user_id],
+            }
         )
         for tp, n in rows
     ]
+
+
+@router.put("/tutors/{tutor_id}/badges", response_model=list[str])
+async def set_badges(
+    tutor_id: uuid.UUID, body: BadgesIn, admin: AdminDep, session: SessionDep
+) -> list[str]:
+    """Replace the tutor's verification badges (ID checked, subject tested, background checked)."""
+    return await reviews.set_badges(session, admin, tutor_id, list(body.badges))
+
+
+@router.get("/reviews", response_model=list[AdminReviewOut])
+async def all_reviews(_: AdminDep, session: SessionDep) -> list[AdminReviewOut]:
+    rows = (
+        await session.execute(select(Review).order_by(Review.created_at.desc()).limit(500))
+    ).scalars()
+    return [AdminReviewOut.model_validate(r) for r in rows]
+
+
+@router.post("/reviews/{review_id}/{action}", response_model=AdminReviewOut)
+async def moderate_review(
+    review_id: uuid.UUID,
+    action: Literal["hide", "unhide"],
+    admin: AdminDep,
+    session: SessionDep,
+) -> AdminReviewOut:
+    rev = await reviews.set_hidden(session, admin, review_id, action == "hide")
+    return AdminReviewOut.model_validate(rev)
 
 
 @router.post("/tutors/{tutor_id}/{decision}", response_model=TutorOut)
@@ -120,6 +158,18 @@ async def payments(_: AdminDep, session: SessionDep) -> list[PaymentOut]:
 async def revenue(_: AdminDep, session: SessionDep) -> RevenueOut:
     s = await admin_service.revenue_summary(session, get_settings().platform_fee_bps)
     return RevenueOut(**s.__dict__)
+
+
+@router.get("/stats", response_model=AdminStatsOut)
+async def stats(_: AdminDep, session: SessionDep) -> AdminStatsOut:
+    """Dashboard numbers over the last 7 and 30 days. Read-only."""
+    return AdminStatsOut(
+        disputes_open_now=await admin_service.open_disputes(session),
+        windows=[
+            AdminStatsWindowOut.model_validate(await admin_service.window_stats(session, d))
+            for d in (7, 30)
+        ],
+    )
 
 
 @router.get("/audit", response_model=list[AuditOut])

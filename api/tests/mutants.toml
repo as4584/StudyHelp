@@ -367,3 +367,146 @@ file = "app/services/marketplace.py"
 old = "    elif user.role != \"admin\":\n        # Guardians"
 new = "    elif False:\n        # Guardians"
 why = "guardians never list tasks"
+
+# ---------------------------------------------------------------- reviews and badges
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if await session.scalar(select(func.count()).where(Dispute.task_id == task.id)):"
+new = "    if False:"
+why = "a task that went through a dispute cannot be reviewed"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if datetime.now(UTC) - rev.created_at > REVIEW_EDIT_WINDOW:"
+new = "    if False:"
+why = "reviews are final after the edit window"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if rev.hidden_at is not None:"
+new = "    if False:"
+why = "a hidden review cannot be edited back into view"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "Review.tutor_id == tutor_id, Review.hidden_at.is_(None))\n    stats"
+new = "Review.tutor_id == tutor_id)\n    stats"
+why = "hidden reviews leave the tutor's average"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "        .where(Review.tutor_id == tutor_id, Review.hidden_at.is_(None))\n        .order_by"
+new = "        .where(Review.tutor_id == tutor_id)\n        .order_by"
+why = "hidden reviews never appear on the tutor card"
+
+[[mutant]]
+file = "app/routers/admin.py"
+old = "    return await reviews.set_badges(session, admin, tutor_id, list(body.badges))"
+new = "    return list(body.badges)"
+why = "badges are stored, not echoed"
+
+[[mutant]]
+file = "app/services/reviews.py"
+old = "    if task.status != \"completed\" or task.hired_tutor_id is None:"
+new = "    if task.hired_tutor_id is None:"
+why = "reviews open only after completion"
+
+# ---------------------------------------------------------------- discovery / book again
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        and task.invited_tutor_id in (None, user.id)\n"
+new = ""
+why = "an invited request is visible only to the invited tutor"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "                or_(Task.invited_tutor_id.is_(None), Task.invited_tutor_id == user.id)"
+new = "                Task.id.is_not(None)"
+why = "an invited request stays out of other tutors' feeds"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "                Task.status == \"completed\",\n"
+new = ""
+why = "book again needs a finished session with that tutor"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    if not await tutor_is_approved(session, tutor_id):\n        raise InvalidState(\"this tutor isn't taking new requests right now\")"
+new = "    pass"
+why = "no book-again requests to a suspended tutor"
+
+[[mutant]]
+file = "app/routers/me.py"
+old = "        stmt = stmt.where(Profile.preferred_language == language)"
+new = "        pass"
+why = "the language filter narrows the directory"
+
+# ---------------------------------------------------------------- read markers (launch polish)
+[[mutant]]
+file = "app/services/chat.py"
+old = "\"last_read_at\": func.greatest(ConversationRead.last_read_at, stmt.excluded.last_read_at)"
+new = "\"last_read_at\": stmt.excluded.last_read_at"
+why = "read markers never move backwards"
+
+# ---------------------------------------------------------------- email notifications
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if not hmac.compare_digest(sig, _sig(payload)):"
+new = "if False:"
+why = "unsubscribe links must carry a valid signature"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "return ALL not in off and kind not in off"
+new = "return ALL not in off"
+why = "a switched-off email type is never queued"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "    if recent:\n        return False"
+new = "    if False:\n        return False"
+why = "at most one chat email per conversation per window"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if last_read is not None and last_read >= row.created_at:"
+new = "if False:"
+why = "no chat email once the person has read the chat"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if row.attempts >= MAX_ATTEMPTS:"
+new = "if row.attempts > MAX_ATTEMPTS:"
+why = "sending gives up after MAX_ATTEMPTS"
+
+[[mutant]]
+file = "app/routers/notifications.py"
+old = 'if not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):'
+new = "if False:"
+why = "the cron endpoint requires its secret"
+
+# ---------------------------------------------------------------- scheduling
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "if task.hired_tutor_id is None or user.id not in (task.student_id, task.hired_tutor_id):"
+new = "if task.hired_tutor_id is None:"
+why = "only the student and the hired tutor can see or book the session"
+
+[[mutant]]
+file = "app/routers/scheduling.py"
+old = "        if starts not in slots:"
+new = "        if False:"
+why = "students book only the tutor's open slots"
+
+[[mutant]]
+file = "app/services/scheduling.py"
+old = "if end.astimezone(zone).replace(tzinfo=None) > range_end:"
+new = "if end.astimezone(zone).replace(tzinfo=None) > range_end + timedelta(hours=1):"
+why = "a slot's real end (in local time, across a DST change) stays inside the range"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "and int(current.starts_at.timestamp()) == int(ts)"
+new = "and True"
+why = "a reminder for a moved session is never sent at the old time"

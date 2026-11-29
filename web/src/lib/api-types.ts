@@ -109,6 +109,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All Reviews */
+        get: operations["all_reviews_admin_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reviews/{review_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moderate Review */
+        post: operations["moderate_review_admin_reviews__review_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats
+         * @description Dashboard numbers over the last 7 and 30 days. Read-only.
+         */
+        get: operations["stats_admin_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tutors": {
         parameters: {
             query?: never;
@@ -119,6 +173,26 @@ export interface paths {
         /** Tutors */
         get: operations["tutors_admin_tutors_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tutors/{tutor_id}/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Badges
+         * @description Replace the tutor's verification badges (ID checked, subject tested, background checked).
+         */
+        put: operations["set_badges_admin_tutors__tutor_id__badges_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -424,6 +498,27 @@ export interface paths {
         patch: operations["patch_me_me_patch"];
         trace?: never;
     };
+    "/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Availability */
+        get: operations["get_availability_me_availability_get"];
+        /**
+         * Put Availability
+         * @description Replace the tutor's weekly ranges and blocked dates. Booked sessions are kept.
+         */
+        put: operations["put_availability_me_availability_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/guardians": {
         parameters: {
             query?: never;
@@ -454,6 +549,24 @@ export interface paths {
         post?: never;
         /** Revoke Guardian */
         delete: operations["revoke_guardian_me_guardians__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_me_notifications_get"];
+        /** Set Preferences */
+        put: operations["set_preferences_me_notifications_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -521,6 +634,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Sessions
+         * @description Upcoming (or in-progress) scheduled sessions, soonest first.
+         */
+        get: operations["my_sessions_me_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/unread": {
         parameters: {
             query?: never;
@@ -535,6 +668,26 @@ export interface paths {
         get: operations["my_unread_me_unread_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description No sign-in needed: the signed token in the email is the proof.
+         */
+        post: operations["unsubscribe_notifications_unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -895,10 +1048,70 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
+        /** Get Review */
+        get: operations["get_review_tasks__task_id__review_get"];
+        /**
+         * Edit Review
+         * @description Editable for 24 hours after posting; after that the review is final.
+         */
+        put: operations["edit_review_tasks__task_id__review_put"];
         /** Review */
         post: operations["review_tasks__task_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_tasks__task_id__session_get"];
+        /**
+         * Propose Session
+         * @description Propose a time (or move the current one). The other person then accepts it.
+         */
+        put: operations["propose_session_tasks__task_id__session_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/session/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Session */
+        post: operations["accept_session_tasks__task_id__session_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Slots */
+        get: operations["get_slots_tasks__task_id__slots_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -980,7 +1193,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Whiteboard */
+        /**
+         * Get Whiteboard
+         * @description `since`: the version the caller already has. If nothing is newer the scene is left out,
+         *     so the open board can check for the other side's changes often without re-downloading
+         *     every image each time.
+         */
         get: operations["get_whiteboard_tasks__task_id__whiteboard_get"];
         /** Put Whiteboard */
         put: operations["put_whiteboard_tasks__task_id__whiteboard_put"];
@@ -1015,7 +1233,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Tutors */
+        /**
+         * List Tutors
+         * @description Browse approved, active tutors with filters. Every order ends on user_id so pages
+         *     never repeat or skip a tutor. "recommended" ranks by rating today; when reviews grow
+         *     richer it is the one place to change the ranking.
+         */
         get: operations["list_tutors_tutors_get"];
         put?: never;
         post?: never;
@@ -1093,6 +1316,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tutors/{tutor_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tutor Reviews
+         * @description Recent visible reviews of an approved tutor (hidden reviews never appear).
+         */
+        get: operations["tutor_reviews_tutors__tutor_id__reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/stripe": {
         parameters: {
             query?: never;
@@ -1114,6 +1357,74 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminReviewOut */
+        AdminReviewOut: {
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Editable Until */
+            editable_until?: string | null;
+            /** Hidden At */
+            hidden_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rating */
+            rating: number;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Tutor Id
+             * Format: uuid
+             */
+            tutor_id: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** AdminStatsOut */
+        AdminStatsOut: {
+            /** Disputes Open Now */
+            disputes_open_now: number;
+            /** Windows */
+            windows: components["schemas"]["AdminStatsWindowOut"][];
+        };
+        /** AdminStatsWindowOut */
+        AdminStatsWindowOut: {
+            /** Days */
+            days: number;
+            /** Disputes Opened */
+            disputes_opened: number;
+            /** Disputes Resolved */
+            disputes_resolved: number;
+            /** Gross Paid Cents */
+            gross_paid_cents: number;
+            /** Platform Fees Cents */
+            platform_fees_cents: number;
+            /** Refunded Cents */
+            refunded_cents: number;
+            /** Sessions Completed */
+            sessions_completed: number;
+            /** Signups */
+            signups: {
+                [key: string]: number;
+            };
+            /** Tasks Posted */
+            tasks_posted: number;
+        };
         /** AdminUserOut */
         AdminUserOut: {
             /**
@@ -1134,6 +1445,8 @@ export interface components {
             preferred_language: string;
             /** Role */
             role: string;
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /** AiAskIn */
         AiAskIn: {
@@ -1228,6 +1541,38 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** AvailabilityIn */
+        AvailabilityIn: {
+            /** Blocked Dates */
+            blocked_dates?: string[];
+            /** Ranges */
+            ranges: components["schemas"]["AvailabilityRange"][];
+            /** Time Zone */
+            time_zone: string;
+        };
+        /** AvailabilityOut */
+        AvailabilityOut: {
+            /** Blocked Dates */
+            blocked_dates: string[];
+            /** Ranges */
+            ranges: components["schemas"]["AvailabilityRange"][];
+            /** Time Zone */
+            time_zone: string | null;
+        };
+        /** AvailabilityRange */
+        AvailabilityRange: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /** BadgesIn */
+        BadgesIn: {
+            /** Badges */
+            badges: ("id_checked" | "subject_tested" | "background_checked")[];
+        };
         /** BidIn */
         BidIn: {
             /** Amount Cents */
@@ -1292,6 +1637,11 @@ export interface components {
             task_id: string;
             /** Tutor Avatar Url */
             tutor_avatar_url: string | null;
+            /**
+             * Tutor Badges
+             * @default []
+             */
+            tutor_badges: string[];
             /**
              * Tutor Id
              * Format: uuid
@@ -1564,6 +1914,28 @@ export interface components {
             /** Translations */
             translations: components["schemas"]["TranslationOut"][];
         };
+        /** NotificationPrefOut */
+        NotificationPrefOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder";
+        };
+        /** NotificationPrefsIn */
+        NotificationPrefsIn: {
+            /** Enabled */
+            enabled: {
+                [key: string]: boolean;
+            };
+        };
+        /** NotificationPrefsOut */
+        NotificationPrefsOut: {
+            /** Items */
+            items: components["schemas"]["NotificationPrefOut"][];
+        };
         /** OnboardIn */
         OnboardIn: {
             /** Bot Token */
@@ -1719,6 +2091,8 @@ export interface components {
             preferred_language: string;
             /** Role */
             role: string;
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -1728,6 +2102,33 @@ export interface components {
             display_name?: string | null;
             /** Preferred Language */
             preferred_language?: string | null;
+            /** Time Zone */
+            time_zone?: string | null;
+        };
+        /**
+         * PublicReviewOut
+         * @description A visible review on a tutor's card. No student identity beyond a first name.
+         */
+        PublicReviewOut: {
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rating */
+            rating: number;
+            /**
+             * Student First Name
+             * @default
+             */
+            student_first_name: string;
         };
         /**
          * PublicTutorOut
@@ -1736,12 +2137,22 @@ export interface components {
         PublicTutorOut: {
             /** Avatar Url */
             avatar_url?: string | null;
+            /**
+             * Badges
+             * @default []
+             */
+            badges: string[];
             /** Bio */
             bio: string;
             /** Display Name */
             display_name: string;
             /** Hourly Rate Cents */
             hourly_rate_cents: number;
+            /**
+             * Languages
+             * @default []
+             */
+            languages: string[];
             /** Levels */
             levels: string[];
             /**
@@ -1874,6 +2285,13 @@ export interface components {
             /** Comment */
             comment: string;
             /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Editable Until */
+            editable_until?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -1890,6 +2308,53 @@ export interface components {
              * Format: uuid
              */
             tutor_id: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Can Accept */
+            can_accept: boolean;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Other Name */
+            other_name: string;
+            /** Proposed By Me */
+            proposed_by_me: boolean;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
+        /** SessionProposeIn */
+        SessionProposeIn: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** SlotsOut */
+        SlotsOut: {
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Slots */
+            slots: string[];
+            /** Tutor Time Zone */
+            tutor_time_zone: string | null;
         };
         /** TaskDraftOut */
         TaskDraftOut: {
@@ -1908,6 +2373,8 @@ export interface components {
             description: string;
             /** Honor Code Ack */
             honor_code_ack: boolean;
+            /** Invited Tutor Id */
+            invited_tutor_id?: string | null;
             /**
              * Language
              * @default en
@@ -1946,6 +2413,11 @@ export interface components {
             delivery_note: string | null;
             /** Description */
             description: string;
+            /**
+             * Had Dispute
+             * @default false
+             */
+            had_dispute: boolean;
             /** Hired Tutor Id */
             hired_tutor_id: string | null;
             /**
@@ -1953,6 +2425,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Invited Tutor Id */
+            invited_tutor_id?: string | null;
             /** Language */
             language: string;
             /** Level */
@@ -2086,6 +2560,16 @@ export interface components {
         UnreadOut: {
             /** Count */
             count: number;
+        };
+        /** UnsubscribeIn */
+        UnsubscribeIn: {
+            /** Token */
+            token: string;
+        };
+        /** UnsubscribeOut */
+        UnsubscribeOut: {
+            /** Kind */
+            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder") | "all";
         };
         /** UploadIn */
         UploadIn: {
@@ -2328,6 +2812,78 @@ export interface operations {
             };
         };
     };
+    all_reviews_admin_reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReviewOut"][];
+                };
+            };
+        };
+    };
+    moderate_review_admin_reviews__review_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                action: "hide" | "unhide";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_admin_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStatsOut"];
+                };
+            };
+        };
+    };
     tutors_admin_tutors_get: {
         parameters: {
             query?: {
@@ -2346,6 +2902,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicTutorOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_badges_admin_tutors__tutor_id__badges_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tutor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Validation Error */
@@ -2912,6 +3503,59 @@ export interface operations {
             };
         };
     };
+    get_availability_me_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+        };
+    };
+    put_availability_me_availability_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_guardians_me_guardians_get: {
         parameters: {
             query?: never;
@@ -2982,6 +3626,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preferences_me_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
+            };
+        };
+    };
+    set_preferences_me_notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPrefsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3093,6 +3790,26 @@ export interface operations {
             };
         };
     };
+    my_sessions_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
     my_unread_me_unread_get: {
         parameters: {
             query?: never;
@@ -3109,6 +3826,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+        };
+    };
+    unsubscribe_notifications_unsubscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3839,6 +4589,72 @@ export interface operations {
             };
         };
     };
+    get_review_tasks__task_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_review_tasks__task_id__review_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     review_tasks__task_id__review_post: {
         parameters: {
             query?: never;
@@ -3861,6 +4677,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_tasks__task_id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_session_tasks__task_id__session_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionProposeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_session_tasks__task_id__session_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_slots_tasks__task_id__slots_get: {
+        parameters: {
+            query?: {
+                /** @description first day, in the tutor's zone */
+                start?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
                 };
             };
             /** @description Validation Error */
@@ -4004,7 +4952,9 @@ export interface operations {
     };
     get_whiteboard_tasks__task_id__whiteboard_get: {
         parameters: {
-            query?: never;
+            query?: {
+                since?: number | null;
+            };
             header?: never;
             path: {
                 task_id: string;
@@ -4119,6 +5069,11 @@ export interface operations {
         parameters: {
             query?: {
                 subject?: string | null;
+                language?: string | null;
+                min_rate_cents?: number | null;
+                max_rate_cents?: number | null;
+                q?: string | null;
+                sort?: "recommended" | "price_low" | "price_high" | "experience" | "newest";
                 limit?: number;
                 offset?: number;
             };
@@ -4252,6 +5207,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tutor_reviews_tutors__tutor_id__reviews_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tutor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReviewOut"][];
                 };
             };
             /** @description Validation Error */

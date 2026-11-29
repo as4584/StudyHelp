@@ -1,14 +1,15 @@
 "use client";
 
 import { ProfilePhoto } from "@/components/profile-photo";
-import { BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
+import { Bell, BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { POLICIES, policyHref } from "@/content/policies";
 import { api } from "@/lib/api";
+import { UNREAD_EVENT, UNREAD_POLL_MS } from "@/lib/unread";
 import { BUSINESS } from "@/content/site";
 
 import { useAuth } from "./auth";
@@ -53,22 +54,43 @@ function useNav() {
   return { items, isActive, unread, hasDot };
 }
 
-/** Unread chat messages across the user's sessions; refreshed on navigation and every 30s. */
+/**
+ * Unread chat messages across the user's sessions. Checked on navigation, every few seconds while
+ * the tab is visible, and straight away when the tab or window comes back into focus. Hidden tabs
+ * don't poll, and only one check runs at a time, so a forgotten tab never hammers the API.
+ */
 function useUnread(enabled: boolean, path: string) {
   const [count, setCount] = useState(0);
+  const last = useRef<number | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    const load = () =>
-      api<{ count: number }>("/me/unread").then(
-        (r) => live && setCount(r.count),
-        () => {}, // the dot is a hint; a failed check just leaves it as it was
-      );
-    void load();
-    const t = setInterval(load, 30_000);
+    let busy = false;
+    const load = () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      api<{ count: number }>("/me/unread")
+        .then(
+          (r) => {
+            if (!live) return;
+            setCount(r.count);
+            // Let an open desk refresh its per-session counts too.
+            if (last.current !== null && last.current !== r.count) window.dispatchEvent(new Event(UNREAD_EVENT));
+            last.current = r.count;
+          },
+          () => {}, // the dot is a hint; a failed check just leaves it as it was
+        )
+        .finally(() => (busy = false));
+    };
+    load();
+    const t = setInterval(load, UNREAD_POLL_MS);
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener("focus", load);
     return () => {
       live = false;
       clearInterval(t);
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener("focus", load);
     };
   }, [enabled, path]);
   return enabled ? count : 0;
@@ -90,7 +112,7 @@ function UnreadDot({ count }: { count: number }) {
 }
 
 /** Public pages (landing, auth) render without the workspace chrome. */
-const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$)/;
+const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|unsubscribe$)/;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -197,6 +219,14 @@ function Account() {
           {me.premium ? " · Premium" : ""}
         </div>
       </div>
+      <Link
+        href="/settings/notifications"
+        aria-label="Email settings"
+        title="Email settings"
+        className="rounded-[6px] p-2 text-muted transition-colors hover:bg-sunken hover:text-ink"
+      >
+        <Bell size={16} strokeWidth={1.75} aria-hidden />
+      </Link>
       <button
         aria-label="Sign out"
         title="Sign out"
@@ -301,6 +331,13 @@ function MobileAccount() {
   return (
     <div className="flex items-center gap-1">
       <ProfilePhoto />
+      <Link
+        href="/settings/notifications"
+        aria-label="Email settings"
+        className="tap inline-flex size-10 items-center justify-center rounded-[6px] text-muted hover:bg-sunken hover:text-ink"
+      >
+        <Bell size={18} strokeWidth={1.75} aria-hidden />
+      </Link>
       <button
         className="rounded-[6px] px-2 py-2 text-[14px] font-semibold text-muted hover:text-ink"
         onClick={async () => {

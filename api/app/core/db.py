@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -48,6 +49,8 @@ async def reset_engine() -> None:
     _sessionmaker = None
 
 
-async def get_session() -> AsyncIterator[AsyncSession]:
+async def get_session(background: BackgroundTasks) -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session:
+        # Work that must wait until the response is sent (emails after the commit).
+        session.info["background"] = background
         yield session

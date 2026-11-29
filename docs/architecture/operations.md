@@ -45,4 +45,21 @@ Production deploys and DNS changes require explicit human approval (AGENTS.md).
 JSON logs to stdout with `request_id` (also returned as `x-request-id`). Event names:
 `http.request` (latency), `auth.rejected`, `authz.denied`, `webhook.processed|duplicate|
 payment_unmatched`, `stripe.call` (latency, ok), `translation.done|failed`, `llm.ok|failed`,
-`tip.transfer_deferred`, `ready.db_unavailable`, `domain.provider_error`.
+`tip.transfer_deferred`, `ready.db_unavailable`, `domain.provider_error`, `email.failed`,
+`email.delivery_crashed`.
+
+## Email notifications
+
+Events (offer, hired, payment received, chat message, delivery, dispute opened/resolved) write
+one row to `notification_outbox` in the event's own transaction (unique `dedupe_key`, so
+retries never double-send). A background task sends due rows after the response; the request
+never waits on email. Chat emails wait `NOTIFY_MESSAGE_DELAY_S`, are skipped if the chat was
+read meanwhile, and go out at most once per conversation per `NOTIFY_MESSAGE_WINDOW_S`.
+Failed sends retry with backoff up to 5 attempts.
+
+Delayed and retried rows are sent by `GET /internal/cron/notifications` with
+`Authorization: Bearer $CRON_SECRET` (the header Vercel Cron sends). Without `CRON_SECRET`
+the endpoint 404s. Schedule it every few minutes from any scheduler; nothing extra is deployed.
+SMTP is used only when `SMTP_HOST/PORT/USER/PASSWORD/FROM` are all set; otherwise the fake
+provider records mail and nothing leaves the machine. Users manage emails at
+`/settings/notifications`; every email has a signed `/unsubscribe?token=` link.

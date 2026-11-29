@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
 import { GuardianAccess } from "@/components/guardian-access";
+import { UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { PathHistory, SessionPath } from "@/components/study-path";
 import {
@@ -23,6 +24,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { api, money, type Bid, type Task } from "@/lib/api";
+import { useOnUnreadChange } from "@/lib/unread";
 import { useCapabilities } from "@/lib/capabilities";
 import { isActive, studentNextStep } from "@/lib/next-step";
 import { accentFor, subjectFamily } from "@/lib/subjects";
@@ -62,6 +64,10 @@ export default function StudyDesk() {
   useEffect(() => {
     if (me) void load();
   }, [me, load]);
+  // New messages: refresh just the session list so each card's unread count catches up.
+  useOnUnreadChange(() => {
+    api<Task[]>("/tasks?scope=mine").then(setTasks, () => {});
+  });
 
   const view = useMemo(() => {
     const ts = (tasks ?? []).filter((t) => t.status !== "cancelled");
@@ -102,6 +108,8 @@ export default function StudyDesk() {
       </header>
 
       <PolicyGate />
+
+      <UpcomingSessions />
 
       {tasks === null ? (
         <div className="rounded-[16px] border border-rule bg-sheet p-8">

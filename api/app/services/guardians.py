@@ -16,13 +16,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
-from app.core.config import get_settings
 from app.core.errors import InvalidState, NotFound, TooMany
 from app.models.entities import GuardianLink, Payment, Profile, SessionRecap, Task, Tip
-from app.observability.logging import event
-from app.providers.email import Email, EmailSender
 from app.schemas.api import GuardianChildOut, GuardianInviteOut, GuardianSessionOut
-from app.services import recaps
+from app.services import notifications, recaps
 from app.services.audit import audit
 
 log = logging.getLogger("guardians")
@@ -36,9 +33,7 @@ def _norm(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-async def invite(
-    session: AsyncSession, sender: EmailSender, student: CurrentUser, email: str
-) -> GuardianLink:
+async def invite(session: AsyncSession, student: CurrentUser, email: str) -> GuardianLink:
     """Invite a guardian by email. Idempotent: inviting the same email again returns the live
     invite or link."""
     mail = _norm(email)
@@ -81,24 +76,17 @@ async def invite(
         entity_type="guardian_link",
         entity_id=link.id,
     )
+    # Queued in the same transaction (one email per invite, sent after the response).
+    await notifications.notify_address(
+        session,
+        to_email=mail,
+        kind="guardian_invite",
+        dedupe_key=f"guardian_invite:{link.id}",
+        params=notifications.params(name=student.profile.display_name, email=mail),
+        link_path="/guardian",
+        lang=student.profile.preferred_language,
+    )
     await session.commit()
-    site = get_settings().web_base_url.rstrip("/")
-    name = student.profile.display_name
-    try:
-        await sender.send(
-            Email(
-                to=mail,
-                subject=f"{name} invited you to follow their tutoring sessions",
-                body=(
-                    f"{name} would like you to see their StudyHelp sessions: when they are, how "
-                    "they went and what they cost. You won't see their private messages.\n\n"
-                    f"Sign up or sign in with this email address ({mail}) at {site}/guardian "
-                    "and accept the invite."
-                ),
-            )
-        )
-    except Exception as exc:  # the invite stands; the guardian can still sign in and accept
-        event(log, "guardian.invite_email_failed", logging.WARNING, error=type(exc).__name__)
     return link
 
 

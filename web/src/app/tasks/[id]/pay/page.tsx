@@ -135,6 +135,7 @@ export default function ReviewPayment() {
               <Button
                 className="h-12 w-full text-[16px]"
                 disabled={a.pending}
+                loading={a.pending}
                 onClick={() =>
                   a.run(async () => {
                     const { url } = await api<{ url: string }>(`/tasks/${task.id}/checkout`, { body: {} });

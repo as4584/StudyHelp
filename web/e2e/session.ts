@@ -5,9 +5,15 @@ import { expect, type Browser, type Page } from "@playwright/test";
 const PASSWORD = "demo-password-123";
 const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
-export async function login(browser: Browser, email: string, viewport: { width: number; height: number } | null) {
+export async function login(
+  browser: Browser,
+  email: string,
+  viewport: { width: number; height: number } | null,
+  options: { timezoneId?: string } = {},
+) {
   const ctx = await browser.newContext({
     ...(viewport ? { viewport } : {}),
+    ...options,
     // Firefox takes no camera/microphone grants here; it is set up with fake-media prefs instead.
     ...(browser.browserType().name() === "firefox" ? {} : { permissions: ["camera", "microphone"] }),
   });

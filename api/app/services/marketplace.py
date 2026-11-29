@@ -6,14 +6,14 @@ checks ownership/participation against current database state.
 
 import uuid
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
 from app.core.errors import Conflict, Forbidden, InvalidState, NotFound
-from app.models.entities import Bid, Conversation, Dispute, Profile, Review, Task, TutorProfile
-from app.services import policies, rate_limits
+from app.models.entities import Bid, Conversation, Dispute, Profile, Task, TutorProfile
+from app.services import notifications, policies, rate_limits
 from app.services.audit import audit
 from app.services.state import ensure_transition
 
@@ -43,7 +43,12 @@ async def get_visible_task(
         raise NotFound("task not found")
     if user.role == "admin" or _is_party(user, task):
         return task
-    if user.role == "tutor" and task.status == "open" and await tutor_is_approved(session, user.id):
+    if (
+        user.role == "tutor"
+        and task.status == "open"
+        and task.invited_tutor_id in (None, user.id)
+        and await tutor_is_approved(session, user.id)
+    ):
         return task
     raise NotFound("task not found")
 
@@ -59,10 +64,13 @@ async def create_task(
     honor_code_ack: bool,
     language: str = "en",
     level: str = "college",
+    invited_tutor_id: uuid.UUID | None = None,
 ) -> Task:
     if not honor_code_ack:
         raise InvalidState("the honor-code acknowledgement is required")
     await rate_limits.check_task(session, student.id)
+    if invited_tutor_id is not None:
+        await _check_book_again(session, student.id, invited_tutor_id)
     task = Task(
         student_id=student.id,
         subject=subject,
@@ -73,10 +81,31 @@ async def create_task(
         level=level,
         honor_code_ack=True,
         status="open",
+        invited_tutor_id=invited_tutor_id,
     )
     session.add(task)
     await session.commit()
     return task
+
+
+async def _check_book_again(
+    session: AsyncSession, student_id: uuid.UUID, tutor_id: uuid.UUID
+) -> None:
+    """A student may send a request straight to a tutor only after a completed session
+    with them, and only while that tutor is still approved and active."""
+    worked_together = await session.scalar(
+        select(
+            exists().where(
+                Task.student_id == student_id,
+                Task.hired_tutor_id == tutor_id,
+                Task.status == "completed",
+            )
+        )
+    )
+    if not worked_together:
+        raise NotFound("you can book again only with a tutor you've finished a session with")
+    if not await tutor_is_approved(session, tutor_id):
+        raise InvalidState("this tutor isn't taking new requests right now")
 
 
 async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> list[Task]:
@@ -91,6 +120,10 @@ async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> li
             # Tutors only see requests at the levels they teach.
             stmt = stmt.where(
                 Task.status == "open", Task.student_id != user.id, Task.level.in_(tp.levels)
+            )
+            # A "book again" request is only for the tutor it was sent to.
+            stmt = stmt.where(
+                or_(Task.invited_tutor_id.is_(None), Task.invited_tutor_id == user.id)
             )
             # Requests from suspended students drop out of the feed.
             active = select(Profile.id).where(Profile.is_active.is_(True))
@@ -121,10 +154,23 @@ async def place_bid(
     bid = Bid(task_id=task.id, tutor_id=tutor.id, amount_cents=amount_cents, message=message)
     session.add(bid)
     try:
-        await session.commit()
+        await session.flush()
     except IntegrityError as exc:
         await session.rollback()
         raise Conflict("you have already bid on this task") from exc
+    await notifications.notify(
+        session,
+        user_id=task.student_id,
+        kind="offer_received",
+        dedupe_key=f"offer:{task.id}:{tutor.id}",
+        params=notifications.params(
+            name=tutor.profile.display_name,
+            title=task.title,
+            amount=notifications.money(amount_cents),
+        ),
+        link_path=f"/tasks/{task.id}",
+    )
+    await session.commit()
     return bid
 
 
@@ -171,6 +217,14 @@ async def hire(
     task.hired_tutor_id = bid.tutor_id
     task.accepted_bid_id = bid.id
     session.add(Conversation(task_id=task.id, student_id=task.student_id, tutor_id=bid.tutor_id))
+    await notifications.notify(
+        session,
+        user_id=bid.tutor_id,
+        kind="hired",
+        dedupe_key=f"hired:{task.id}",
+        params=notifications.params(name=student.profile.display_name, title=task.title),
+        link_path=f"/tasks/{task.id}#chat",
+    )
     await session.commit()
     return task
 
@@ -192,6 +246,14 @@ async def deliver(session: AsyncSession, tutor: CurrentUser, task_id: uuid.UUID,
     ensure_transition(task.status, "delivered")
     task.status = "delivered"
     task.delivery_note = note
+    await notifications.notify(
+        session,
+        user_id=task.student_id,
+        kind="task_delivered",
+        dedupe_key=f"delivered:{task.id}",
+        params=notifications.params(name=tutor.profile.display_name, title=task.title),
+        link_path=f"/tasks/{task.id}",
+    )
     await session.commit()
     return task
 
@@ -218,41 +280,6 @@ async def cancel(session: AsyncSession, student: CurrentUser, task_id: uuid.UUID
     return task
 
 
-async def review(
-    session: AsyncSession, student: CurrentUser, task_id: uuid.UUID, rating: int, comment: str
-) -> Review:
-    task = await get_visible_task(session, student, task_id)
-    if task.student_id != student.id:
-        raise NotFound("task not found")
-    if task.status != "completed" or task.hired_tutor_id is None:
-        raise InvalidState("reviews open after the payment is released")
-    rev = Review(
-        task_id=task.id,
-        student_id=student.id,
-        tutor_id=task.hired_tutor_id,
-        rating=rating,
-        comment=comment,
-    )
-    session.add(rev)
-    try:
-        await session.flush()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise Conflict("this task has already been reviewed") from exc
-    # Incremental aggregate update in one statement (safe under concurrency).
-    await session.execute(
-        update(TutorProfile)
-        .where(TutorProfile.user_id == task.hired_tutor_id)
-        .values(
-            rating_avg=(TutorProfile.rating_avg * TutorProfile.rating_count + rating)
-            / (TutorProfile.rating_count + 1),
-            rating_count=TutorProfile.rating_count + 1,
-        )
-    )
-    await session.commit()
-    return rev
-
-
 async def open_dispute(
     session: AsyncSession, user: CurrentUser, task_id: uuid.UUID, reason: str
 ) -> Dispute:
@@ -261,12 +288,26 @@ async def open_dispute(
         raise Forbidden("only the student or hired tutor can open a dispute")
     ensure_transition(task.status, "disputed")
     dispute = Dispute(
-        task_id=task.id, opened_by=user.id, reason=reason, prior_task_status=task.status
+        id=uuid.uuid4(),  # set now: it keys the dispute's email
+        task_id=task.id,
+        opened_by=user.id,
+        reason=reason,
+        prior_task_status=task.status,
     )
     task.status = "disputed"
     session.add(dispute)
     audit(session, actor=user.id, action="dispute.opened", entity_type="task", entity_id=task.id)
+    other = task.hired_tutor_id if user.id == task.student_id else task.student_id
     try:
+        if other is not None:  # inside the try: its queries flush the dispute row
+            await notifications.notify(
+                session,
+                user_id=other,
+                kind="dispute_opened",
+                dedupe_key=f"dispute_opened:{dispute.id}",
+                params=notifications.params(name=user.profile.display_name, title=task.title),
+                link_path=f"/tasks/{task.id}",
+            )
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()

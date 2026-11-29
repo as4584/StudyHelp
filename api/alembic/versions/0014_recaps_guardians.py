@@ -10,14 +10,14 @@
 Internal tables: FastAPI reads and writes them; browser roles get no grants (RLS forced).
 
 Revision ID: 0014_recaps_guardians
-Revises: 0011_conversation_reads
+Revises: 0013_scheduling
 Create Date: 2026-11-28
 """
 
 from alembic import op
 
 revision = "0014_recaps_guardians"
-down_revision = "0011_conversation_reads"
+down_revision = "0013_scheduling"
 branch_labels = None
 depends_on = None
 
@@ -63,6 +63,8 @@ create table guardian_links (
     )
     op.execute("create index guardian_links_email on guardian_links (lower(guardian_email))")
     op.execute("create index guardian_links_guardian on guardian_links (guardian_id)")
+    # A guardian invite goes to an email address that may have no account yet.
+    op.execute("alter table notification_outbox alter column user_id drop not null")
     for t in ("session_recaps", "guardian_links"):
         op.execute(f"alter table {t} enable row level security")
         op.execute(f"alter table {t} force row level security")
@@ -70,6 +72,8 @@ create table guardian_links (
 
 
 def downgrade() -> None:
+    op.execute("delete from notification_outbox where user_id is null")
+    op.execute("alter table notification_outbox alter column user_id set not null")
     op.execute("drop table guardian_links")
     op.execute("drop table session_recaps")
     op.execute("delete from profiles where role = 'guardian'")

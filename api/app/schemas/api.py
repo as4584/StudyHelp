@@ -35,6 +35,17 @@ MessageBody = Annotated[
 # as a page (.exe, .html, .svg) can be stored and handed out behind a signed link.
 
 
+def check_zone(v: str) -> str:
+    """A real IANA time zone name, or a 422."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        ZoneInfo(v)
+    except (ZoneInfoNotFoundError, ValueError) as e:
+        raise ValueError("unknown time zone") from e
+    return v
+
+
 def Text(min_length: int = 1, max_length: int = 5000) -> object:
     """Free text that must say something: surrounding spaces are trimmed before the length
     checks, so a field of only spaces is refused."""
@@ -134,6 +145,13 @@ class ProfilePatch(BaseModel):
     preferred_language: str | None = Field(default=None, pattern=LANG_PATTERN)
     # A 256px JPEG from the photo picker is ~15-40 KB; this sits in every bid and tutor card.
     avatar_url: str | None = Field(default=None, max_length=100000, pattern=AVATAR_PATTERN)
+    # An IANA zone name; "" clears it (the browser's zone is used instead).
+    time_zone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("time_zone")
+    @classmethod
+    def _zone(cls, v: str | None) -> str | None:
+        return check_zone(v) if v else v
 
 
 class TutorApplicationIn(BaseModel):
@@ -184,6 +202,10 @@ class PublicTutorOut(TutorOut):
 
     display_name: str
     avatar_url: str | None = None
+    badges: list[str] = []  # admin-granted verification badges
+
+    # Languages the tutor speaks (their own language today). Chat translates either way.
+    languages: list[str] = []
     status: str = Field(default="approved", exclude=True)
     payouts_enabled: bool = Field(default=False, exclude=True)
 
@@ -195,6 +217,7 @@ class ProfileOut(ORM):
     preferred_language: str
     is_active: bool
     avatar_url: str | None = None
+    time_zone: str | None = None
 
 
 class MeOut(BaseModel):
@@ -215,6 +238,8 @@ class TaskIn(BaseModel):
     language: str = Field(default="en", pattern=LANG_PATTERN)
     level: Level = "college"
     honor_code_ack: bool
+    # "Book again": send the request only to a tutor this student has finished a session with.
+    invited_tutor_id: uuid.UUID | None = None
 
     _budget = field_validator("budget_cents")(_session_price)
 
@@ -231,9 +256,11 @@ class TaskOut(ORM):
     status: str
     hired_tutor_id: uuid.UUID | None
     accepted_bid_id: uuid.UUID | None
+    invited_tutor_id: uuid.UUID | None = None
     delivery_note: str | None
     created_at: datetime
     reviewed: bool = False  # set on the single-task read: the student has left their review
+    had_dispute: bool = False  # set on the single-task read: such tasks cannot be reviewed
     # Set on the "mine" list, only for the caller's own conversations (participants only).
     unread_count: int = 0  # messages from the other person since the caller last viewed the chat
     chat_opened: bool = False  # the caller has viewed this chat at least once
@@ -268,6 +295,7 @@ class BidWithTutorOut(BidOut):
     tutor_rating_count: int
     tutor_main_subject: str | None = None
     tutor_years_experience: int | None = None
+    tutor_badges: list[str] = []
 
 
 class HireIn(BaseModel):
@@ -278,9 +306,16 @@ class DeliverIn(BaseModel):
     note: Text(1, 5000)  # type: ignore[valid-type]
 
 
+REVIEW_COMMENT_MAX = 1000
+Badge = Literal["id_checked", "subject_tested", "background_checked"]
+
+
 class ReviewIn(BaseModel):
     rating: int = Field(ge=1, le=5)
-    comment: str = Field(default="", max_length=2000)
+    # Trimmed first, so a comment of only spaces is stored as "".
+    comment: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=REVIEW_COMMENT_MAX)
+    ] = ""
 
 
 class ReviewOut(ORM):
@@ -289,6 +324,28 @@ class ReviewOut(ORM):
     tutor_id: uuid.UUID
     rating: int
     comment: str
+    created_at: datetime
+    updated_at: datetime | None = None
+    editable_until: datetime | None = None  # set for the review's own student while editable
+
+
+class PublicReviewOut(ORM):
+    """A visible review on a tutor's card. No student identity beyond a first name."""
+
+    id: uuid.UUID
+    rating: int
+    comment: str
+    created_at: datetime
+    student_first_name: str = ""
+
+
+class AdminReviewOut(ReviewOut):
+    student_id: uuid.UUID
+    hidden_at: datetime | None = None
+
+
+class BadgesIn(BaseModel):
+    badges: list[Badge] = Field(max_length=3)
 
 
 class DisputeIn(BaseModel):
@@ -508,6 +565,23 @@ class RevenueOut(BaseModel):
     payments_count: int
 
 
+class AdminStatsWindowOut(BaseModel):
+    days: int
+    signups: dict[str, int]  # by role: student / tutor / admin
+    tasks_posted: int
+    sessions_completed: int
+    gross_paid_cents: int  # payments taken (held, released or refunded) in the window
+    platform_fees_cents: int  # fees on payments released in the window
+    refunded_cents: int
+    disputes_opened: int
+    disputes_resolved: int
+
+
+class AdminStatsOut(BaseModel):
+    disputes_open_now: int
+    windows: list[AdminStatsWindowOut]
+
+
 class PolicyAcceptanceOut(ORM):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -607,3 +681,102 @@ class GuardianSessionOut(BaseModel):
     paid_cents: int
     tip_cents: int
     recap: RecapOut | None  # only once the tutor has shared it
+
+
+# ---------------------------------------------------------------- email notifications
+
+NotificationKind = Literal[
+    "offer_received",
+    "hired",
+    "payment_received",
+    "new_message",
+    "task_delivered",
+    "dispute_opened",
+    "dispute_resolved",
+    "session_reminder",
+]
+
+
+class NotificationPrefOut(BaseModel):
+    kind: NotificationKind
+    enabled: bool
+
+
+class NotificationPrefsOut(BaseModel):
+    # The emails this person can get (by role), each on or off.
+    items: list[NotificationPrefOut]
+
+
+class NotificationPrefsIn(BaseModel):
+    # Only the kinds listed change; the rest keep their current setting.
+    enabled: dict[NotificationKind, bool]
+
+
+class UnsubscribeIn(BaseModel):
+    token: str = Field(min_length=10, max_length=300)
+
+
+class UnsubscribeOut(BaseModel):
+    # The email type that was turned off, or "all".
+    kind: NotificationKind | Literal["all"]
+
+
+# ---------------------------------------------------------------- scheduling
+HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")]
+
+
+class AvailabilityRange(BaseModel):
+    weekday: int = Field(ge=0, le=6)  # 0 = Monday
+    start: HHMM  # wall-clock time in the tutor's zone
+    end: HHMM
+
+    @model_validator(mode="after")
+    def _order(self) -> "AvailabilityRange":
+        if self.start >= self.end:
+            raise ValueError("each range must end after it starts")
+        return self
+
+
+class AvailabilityIn(BaseModel):
+    time_zone: str = Field(max_length=64)
+    ranges: list[AvailabilityRange] = Field(max_length=70)
+    blocked_dates: list[date] = Field(default_factory=list, max_length=366)
+
+    @field_validator("time_zone")
+    @classmethod
+    def _zone(cls, v: str) -> str:
+        return check_zone(v)
+
+
+class AvailabilityOut(BaseModel):
+    time_zone: str | None
+    ranges: list[AvailabilityRange]
+    blocked_dates: list[date]
+
+
+class SlotsOut(BaseModel):
+    tutor_time_zone: str | None
+    duration_minutes: int
+    slots: list[datetime]  # UTC start times, open and in the future
+
+
+class SessionProposeIn(BaseModel):
+    starts_at: datetime  # must carry an offset; stored in UTC
+
+    @field_validator("starts_at")
+    @classmethod
+    def _aware(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            raise ValueError("include a time zone offset")
+        return v
+
+
+class SessionOut(BaseModel):
+    task_id: uuid.UUID
+    task_title: str
+    starts_at: datetime
+    ends_at: datetime
+    status: str  # pending | confirmed
+    proposed_by_me: bool
+    can_accept: bool  # the other person proposed it and it is still pending
+    other_name: str

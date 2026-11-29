@@ -23,8 +23,10 @@ from app.routers import (
     demo,
     guardians,
     me,
+    notifications,
     payments,
     recaps,
+    scheduling,
     tasks,
     video,
     whiteboard,
@@ -121,6 +123,8 @@ def create_app() -> FastAPI:
         whiteboard.router,
         recaps.router,
         guardians.router,
+        notifications.router,
+        scheduling.router,
     ):
         app.include_router(r)
     if get_settings().environment == "demo":

@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     func,
@@ -46,6 +47,8 @@ class Profile(Base):
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     guardian_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     guardian_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # IANA name (e.g. "America/New_York"); null means the browser's own zone is used.
+    time_zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()
 
 
@@ -110,6 +113,10 @@ class Task(Base):
         UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
     )
     accepted_bid_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # "Book again": while open, only this tutor sees the request and can make an offer.
+    invited_tutor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
     honor_code_ack: Mapped[bool] = mapped_column(Boolean)
     delivery_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()
@@ -188,6 +195,42 @@ class GuardianLink(Base):
     status: Mapped[str] = mapped_column(String, default="pending")
     created_at: Mapped[datetime] = _created()
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TutorAvailability(Base):
+    """A weekly open range in the tutor's own time zone, as wall-clock minutes from midnight."""
+
+    __tablename__ = "tutor_availability"
+    id: Mapped[uuid.UUID] = _pk()
+    tutor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    weekday: Mapped[int] = mapped_column(SmallInteger)  # 0 = Monday
+    start_minute: Mapped[int] = mapped_column(SmallInteger)
+    end_minute: Mapped[int] = mapped_column(SmallInteger)
+
+
+class TutorBlockedDate(Base):
+    __tablename__ = "tutor_blocked_dates"
+    tutor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)  # a date in the tutor's zone
+
+
+class TaskSession(Base):
+    """The scheduled live session for a task, in UTC. Overlaps per tutor are refused by the DB."""
+
+    __tablename__ = "task_sessions"
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tasks.id"), primary_key=True
+    )
+    tutor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String)  # pending | confirmed | cancelled
+    proposed_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Bid(Base):
@@ -360,6 +403,25 @@ class Review(Base):
     rating: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hidden_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
+
+
+class TutorBadge(Base):
+    """Admin-granted verification badge. One row per (tutor, badge)."""
+
+    __tablename__ = "tutor_badges"
+    tutor_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True
+    )
+    badge: Mapped[str] = mapped_column(String, primary_key=True)
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Dispute(Base):
@@ -411,6 +473,41 @@ class AiUsage(Base):
     premium: Mapped[bool] = mapped_column(Boolean)
     request_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = _created()
+
+
+class NotificationOutbox(Base):
+    """One email per event (unique dedupe_key); sent after commit, retried by the cron."""
+
+    __tablename__ = "notification_outbox"
+    id: Mapped[uuid.UUID] = _pk()
+    # None: sent to an address with no account yet (a guardian invite).
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String)
+    dedupe_key: Mapped[str] = mapped_column(String, unique=True)
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("conversations.id"), nullable=True
+    )
+    to_email: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text)
+    text_body: Mapped[str] = mapped_column(Text)
+    html_body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    send_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = _created()
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True
+    )
+    disabled: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AuditLog(Base):

@@ -24,10 +24,11 @@ from app.models.entities import (
     Message,
     MessageTranslation,
     Profile,
+    Task,
 )
 from app.observability.logging import event
 from app.providers.translation import TranslationError, TranslationProvider
-from app.services import rate_limits
+from app.services import notifications, rate_limits
 
 log = logging.getLogger("chat")
 
@@ -98,6 +99,18 @@ async def send_message(
     source = user.profile.preferred_language
     msg = Message(conversation_id=conv.id, sender_id=user.id, body=body, source_language=source)
     session.add(msg)
+    await session.flush()
+    task = await session.get(Task, conv.task_id)
+    assert task is not None
+    await notifications.notify_message(
+        session,
+        recipient_id=other_id,
+        sender_name=user.profile.display_name,
+        title=task.title,
+        task_id=task.id,
+        conversation_id=conv.id,
+        message_id=msg.id,
+    )
     await session.commit()  # the original is durable before any provider call
 
     results: list[MessageTranslation] = []
@@ -159,10 +172,17 @@ def _unread_filter(user_id: uuid.UUID, read: Any) -> tuple[Any, Any]:
 async def mark_read(session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID) -> None:
     """Record that this participant has seen the conversation up to now."""
     conv = await get_conversation(session, user, conversation_id)  # 404 for non-participants
-    stmt = pg_insert(ConversationRead).values(conversation_id=conv.id, user_id=user.id)
+    # clock_timestamp(), not now(): now() is the transaction start, so a slow request could
+    # write an older time than a faster one that committed first. greatest() keeps the marker
+    # monotonic: concurrent or late marks never move it backwards.
+    stmt = pg_insert(ConversationRead).values(
+        conversation_id=conv.id, user_id=user.id, last_read_at=func.clock_timestamp()
+    )
     stmt = stmt.on_conflict_do_update(
         index_elements=[ConversationRead.conversation_id, ConversationRead.user_id],
-        set_={"last_read_at": func.now()},
+        set_={
+            "last_read_at": func.greatest(ConversationRead.last_read_at, stmt.excluded.last_read_at)
+        },
     )
     await session.execute(stmt)
     await session.commit()

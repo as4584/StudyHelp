@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { AvailabilityEditor, UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { PathLine, sessionStages } from "@/components/path-line";
@@ -27,6 +28,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { api, LANGUAGES, LEVELS, money, type PaymentState, type Schemas, type Task } from "@/lib/api";
+import { useOnUnreadChange } from "@/lib/unread";
 import { accentFor } from "@/lib/subjects";
 import { uploadToSignedUrl } from "@/lib/upload";
 import { useToast } from "@/components/toast";
@@ -71,6 +73,10 @@ export default function TutorDesk() {
   useEffect(() => {
     if (me) void load();
   }, [me, load]);
+  // New messages: refresh just your sessions so each card's unread count catches up.
+  useOnUnreadChange(() => {
+    api<Task[]>("/tasks?scope=mine").then(setMine, () => {});
+  });
 
   const earnings = useMemo(() => {
     const ps = Object.values(payState);
@@ -125,6 +131,7 @@ export default function TutorDesk() {
 
       <PolicyGate />
 
+      {approved && <UpcomingSessions />}
       {approved && <NewHires tasks={mine} />}
 
       {tutor?.status === "pending" && (
@@ -157,6 +164,7 @@ export default function TutorDesk() {
           {!approved && <Application existing={tutor} onSaved={refresh} startOpen={!tutor} />}
         </div>
         <aside className="min-w-0 space-y-10">
+          {approved && <AvailabilityEditor />}
           {approved && <Payouts enabled={tutor.payouts_enabled} />}
           {approved && <Application existing={tutor} onSaved={refresh} startOpen={false} />}
         </aside>
@@ -201,6 +209,11 @@ function Requests({ tasks, error, onRetry }: { tasks: Task[] | null; error: stri
                     <span className="micro flex items-center gap-1.5" style={{ color: a.ink }}>
                       <span className="size-1.5 rounded-full" style={{ background: a.mark }} />
                       {t.subject}
+                      {t.invited_tutor_id && (
+                        <span className="ml-1 rounded-full bg-tutor px-2 py-0.5 text-[11px] font-semibold text-white normal-case">
+                          Booked you again
+                        </span>
+                      )}
                     </span>
                     <span className="mt-1.5 block font-serif text-[1.25rem] leading-snug text-ink transition-colors group-hover:text-tutor">
                       {t.title}

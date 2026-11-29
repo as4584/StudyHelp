@@ -7,7 +7,8 @@ from datetime import date
 import asyncpg
 import httpx
 
-from app.providers.email import FakeEmailSender, get_email_sender
+from app.providers.email import FakeEmailProvider, get_email_provider
+from app.services import notifications
 from app.services.policies import RULE_COUNTS
 from tests.conftest import BOT_TOKEN, Flow, User, UserFactory, make_token
 
@@ -28,21 +29,59 @@ async def link(flow: Flow, g: User, email: str = PARENT) -> str:
     return link_id
 
 
-async def test_invite_sends_email_and_is_idempotent(flow: Flow, make_user: UserFactory) -> None:
-    sender = get_email_sender()
-    assert isinstance(sender, FakeEmailSender)
-    before = len(sender.outbox)
+def sent_to(addr: str) -> list:  # type: ignore[type-arg]
+    """Mail the fake provider sent to `addr`; "" returns the provider's own list."""
+    p = get_email_provider()
+    assert isinstance(p, FakeEmailProvider)
+    return p.sent if not addr else [m for m in p.sent if m.to == addr]
+
+
+async def test_invite_queues_one_email_and_is_idempotent(
+    flow: Flow, db: asyncpg.Connection
+) -> None:
+    sent_to("").clear()  # the fake provider is shared across tests
     r = await flow.client.post(
         "/me/guardians", headers=flow.student.h, json={"email": " Parent@Example.com "}
     )
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "pending" and r.json()["guardian_email"] == PARENT
-    assert len(sender.outbox) == before + 1 and sender.outbox[-1].to == PARENT
-    assert "/guardian" in sender.outbox[-1].body
     again = await flow.client.post("/me/guardians", headers=flow.student.h, json={"email": PARENT})
-    assert again.json()["id"] == r.json()["id"] and len(sender.outbox) == before + 1
+    assert again.json()["id"] == r.json()["id"]
     listed = (await flow.client.get("/me/guardians", headers=flow.student.h)).json()
     assert [g["id"] for g in listed] == [r.json()["id"]]
+    # Exactly one outbox row, addressed to the email (no account behind it yet).
+    rows = await db.fetch(
+        "select user_id, to_email from notification_outbox where kind = $1", "guardian_invite"
+    )
+    assert [(x["user_id"], x["to_email"]) for x in rows] == [(None, PARENT)]
+    await notifications.deliver_due()
+    await notifications.deliver_due()  # a second run never resends
+    [mail] = sent_to(PARENT)
+    assert "invited you to follow" in mail.subject and "/guardian" in mail.text
+    assert "List-Unsubscribe" not in mail.headers  # no account, no preferences to point at
+    assert "private messages" in mail.text
+
+
+async def test_invite_email_follows_the_students_language(
+    flow: Flow, make_user: UserFactory
+) -> None:
+    sent_to("").clear()
+    s = await make_user("student", lang="es")
+    r = await flow.client.post("/me/guardians", headers=s.h, json={"email": "mama@example.com"})
+    assert r.status_code == 201
+    await notifications.deliver_due()
+    [mail] = sent_to("mama@example.com")
+    assert "te invitó" in mail.subject
+
+
+async def test_guardians_get_no_account_emails(flow: Flow, make_user: UserFactory) -> None:
+    """Guardians have no notification kinds: never chat/message emails."""
+    assert notifications.kinds_for("guardian") == []
+    g = await guardian(make_user)
+    r = await flow.client.get("/me/notifications", headers=g.h)
+    assert r.status_code == 200 and r.json()["items"] == []
+    # Even if called directly, a chat email to a guardian is refused by kind/role.
+    assert "guardian" not in notifications.KINDS["new_message"]
 
 
 async def test_student_cannot_invite_themselves(flow: Flow) -> None:

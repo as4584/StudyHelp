@@ -1,12 +1,10 @@
 """Guardian links. Students invite and revoke; guardians accept and then read only."""
 
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.api.dependencies import GuardianDep, SessionDep, StudentDep
-from app.providers.email import EmailSender, get_email_sender
 from app.schemas.api import (
     GuardianChildOut,
     GuardianInviteIn,
@@ -17,7 +15,6 @@ from app.schemas.api import (
 from app.services import guardians
 
 router = APIRouter(tags=["guardians"])
-EmailDep = Annotated[EmailSender, Depends(get_email_sender)]
 
 
 # ---- the student's side
@@ -30,11 +27,9 @@ async def my_guardians(student: StudentDep, session: SessionDep) -> list[Guardia
 
 @router.post("/me/guardians", response_model=GuardianLinkOut, status_code=201)
 async def invite_guardian(
-    body: GuardianInviteIn, student: StudentDep, session: SessionDep, sender: EmailDep
+    body: GuardianInviteIn, student: StudentDep, session: SessionDep
 ) -> GuardianLinkOut:
-    return GuardianLinkOut.model_validate(
-        await guardians.invite(session, sender, student, body.email)
-    )
+    return GuardianLinkOut.model_validate(await guardians.invite(session, student, body.email))
 
 
 @router.delete("/me/guardians/{link_id}", status_code=204)
