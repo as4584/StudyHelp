@@ -440,9 +440,9 @@ why = "students book only the tutor's open slots"
 
 [[mutant]]
 file = "app/services/scheduling.py"
-old = "        return None  # skipped by a spring-forward change"
-new = "        return utc"
-why = "local times skipped by DST are never offered"
+old = "if end.astimezone(zone).replace(tzinfo=None) > range_end:"
+new = "if end.astimezone(zone).replace(tzinfo=None) > range_end + timedelta(hours=1):"
+why = "a slot's real end (in local time, across a DST change) stays inside the range"
 
 [[mutant]]
 file = "app/services/notifications.py"
