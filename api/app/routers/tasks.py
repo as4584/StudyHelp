@@ -1,13 +1,14 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, select
 
 from app.api.dependencies import SessionDep, StudentDep, TutorDep, UserDep
 from app.core.errors import Forbidden
 from app.models.entities import Dispute, Profile, Review, TutorProfile
+from app.providers.llm import LLMProvider, get_llm_provider
 from app.routers.avatars import avatar_link, avatar_version
 from app.schemas.api import (
     BidIn,
@@ -22,9 +23,10 @@ from app.schemas.api import (
     TaskIn,
     TaskOut,
 )
-from app.services import chat, marketplace, reviews
+from app.services import chat, marketplace, recaps, reviews
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
+LLMDep = Annotated[LLMProvider, Depends(get_llm_provider)]
 
 
 @router.post("", response_model=TaskOut, status_code=201)
@@ -137,9 +139,13 @@ async def hire(
 
 @router.post("/{task_id}/deliver", response_model=TaskOut)
 async def deliver(
-    task_id: uuid.UUID, body: DeliverIn, tutor: TutorDep, session: SessionDep
+    task_id: uuid.UUID, body: DeliverIn, tutor: TutorDep, session: SessionDep, llm: LLMDep
 ) -> TaskOut:
-    return TaskOut.model_validate(await marketplace.deliver(session, tutor, task_id, body.note))
+    task = await marketplace.deliver(session, tutor, task_id, body.note)
+    out = TaskOut.model_validate(task)
+    # Draft the session recap for the tutor to check and share (best effort).
+    await recaps.draft_if_missing(session, llm, tutor, task)
+    return out
 
 
 def _review_out(rev: Review, user_id: uuid.UUID) -> ReviewOut:

@@ -130,6 +130,9 @@ async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> li
             stmt = stmt.where(Task.student_id.in_(active))
         else:
             stmt = stmt.where(Task.hired_tutor_id == user.id)
+    elif user.role != "admin":
+        # Guardians (and any future role) list nothing here: they read through /guardian.
+        return []
     elif scope == "open":
         stmt = stmt.where(Task.status == "open")
     return list((await session.execute(stmt)).scalars())

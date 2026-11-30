@@ -428,3 +428,29 @@ async def test_tapping_a_tip_again_reopens_the_same_checkout(flow: Flow, db) -> 
     )
     assert other.json()["url"] != urls[0]
     assert await db.fetchval("select count(*) from tips") == 2
+
+
+def test_stripe_webhook_accepts_either_configured_secret() -> None:
+    # Platform and connected-account destinations each sign with their own secret.
+    gw = StripeGateway(
+        Settings(
+            payments_provider="stripe",
+            stripe_secret_key="sk_test_dummy",
+            stripe_webhook_secret="whsec_platform, whsec_connect",
+        )
+    )
+    payload = json.dumps(
+        {"id": "evt_2", "object": "event", "type": "account.updated", "data": {"object": {}}}
+    ).encode()
+    assert gw.parse_webhook(payload, _sign(payload, "whsec_platform"))["id"] == "evt_2"
+    assert gw.parse_webhook(payload, _sign(payload, "whsec_connect"))["id"] == "evt_2"
+    with pytest.raises(ValueError):
+        gw.parse_webhook(payload, _sign(payload, "whsec_other"))
+    with pytest.raises(ValueError):  # a list never turns an empty entry into "accept anything"
+        StripeGateway(
+            Settings(
+                payments_provider="stripe",
+                stripe_secret_key="sk_test_dummy",
+                stripe_webhook_secret=" , ",
+            )
+        ).parse_webhook(payload, _sign(payload, ""))

@@ -106,7 +106,7 @@ export function useAuth(): AuthState {
 }
 
 /** Client-side routing guard for UX only. Authorization is enforced by FastAPI. */
-export function useRequireRole(role?: "student" | "tutor" | "admin") {
+export function useRequireRole(role?: "student" | "tutor" | "admin" | "guardian") {
   const auth = useAuth();
   const router = useRouter();
   useEffect(() => {

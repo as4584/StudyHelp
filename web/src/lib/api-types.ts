@@ -395,6 +395,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardian/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Children */
+        get: operations["my_children_guardian_children_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian/children/{student_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Child Sessions */
+        get: operations["child_sessions_guardian_children__student_id__sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Invites */
+        get: operations["my_invites_guardian_invites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian/invites/{link_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Invite */
+        post: operations["accept_invite_guardian_invites__link_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -428,6 +496,62 @@ export interface paths {
         head?: never;
         /** Patch Me */
         patch: operations["patch_me_me_patch"];
+        trace?: never;
+    };
+    "/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Availability */
+        get: operations["get_availability_me_availability_get"];
+        /**
+         * Put Availability
+         * @description Replace the tutor's weekly ranges and blocked dates. Booked sessions are kept.
+         */
+        put: operations["put_availability_me_availability_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/guardians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Guardians */
+        get: operations["my_guardians_me_guardians_get"];
+        put?: never;
+        /** Invite Guardian */
+        post: operations["invite_guardian_me_guardians_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/guardians/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Guardian */
+        delete: operations["revoke_guardian_me_guardians__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/notifications": {
@@ -504,6 +628,26 @@ export interface paths {
          * @description A parent/guardian's consent for a student under 18, given after sign-up.
          */
         post: operations["guardian_consent_me_policy_guardian_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Sessions
+         * @description Upcoming (or in-progress) scheduled sessions, soonest first.
+         */
+        get: operations["my_sessions_me_sessions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -845,6 +989,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/recap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recap */
+        get: operations["get_recap_tasks__task_id__recap_get"];
+        /** Save Recap */
+        put: operations["save_recap_tasks__task_id__recap_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/recap/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Recap */
+        post: operations["generate_recap_tasks__task_id__recap_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/release": {
         parameters: {
             query?: never;
@@ -878,6 +1057,61 @@ export interface paths {
         put: operations["edit_review_tasks__task_id__review_put"];
         /** Review */
         post: operations["review_tasks__task_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_tasks__task_id__session_get"];
+        /**
+         * Propose Session
+         * @description Propose a time (or move the current one). The other person then accepts it.
+         */
+        put: operations["propose_session_tasks__task_id__session_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/session/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Session */
+        post: operations["accept_session_tasks__task_id__session_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Slots */
+        get: operations["get_slots_tasks__task_id__slots_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1211,6 +1445,8 @@ export interface components {
             preferred_language: string;
             /** Role */
             role: string;
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /** AiAskIn */
         AiAskIn: {
@@ -1304,6 +1540,33 @@ export interface components {
             entity_type: string;
             /** Id */
             id: number;
+        };
+        /** AvailabilityIn */
+        AvailabilityIn: {
+            /** Blocked Dates */
+            blocked_dates?: string[];
+            /** Ranges */
+            ranges: components["schemas"]["AvailabilityRange"][];
+            /** Time Zone */
+            time_zone: string;
+        };
+        /** AvailabilityOut */
+        AvailabilityOut: {
+            /** Blocked Dates */
+            blocked_dates: string[];
+            /** Ranges */
+            ranges: components["schemas"]["AvailabilityRange"][];
+            /** Time Zone */
+            time_zone: string | null;
+        };
+        /** AvailabilityRange */
+        AvailabilityRange: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+            /** Weekday */
+            weekday: number;
         };
         /** BadgesIn */
         BadgesIn: {
@@ -1474,6 +1737,22 @@ export interface components {
             /** Kind */
             kind: string;
         };
+        /** GuardianChildOut */
+        GuardianChildOut: {
+            /** Display Name */
+            display_name: string;
+            /** Linked At */
+            linked_at: string | null;
+            /** Sessions */
+            sessions: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
         /**
          * GuardianConsentIn
          * @description A parent/guardian's consent for a student under 18 who has already accepted the policy.
@@ -1488,6 +1767,87 @@ export interface components {
             guardian_email: string;
             /** Guardian Name */
             guardian_name: string;
+        };
+        /** GuardianInviteIn */
+        GuardianInviteIn: {
+            /** Email */
+            email: string;
+        };
+        /**
+         * GuardianInviteOut
+         * @description A pending invite addressed to the signed-in guardian's email.
+         */
+        GuardianInviteOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Student Name */
+            student_name: string;
+        };
+        /** GuardianLinkOut */
+        GuardianLinkOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Guardian Email */
+            guardian_email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "active" | "revoked";
+        };
+        /**
+         * GuardianSessionOut
+         * @description What a guardian may see about one session: no chat, no files, no description.
+         */
+        GuardianSessionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Level */
+            level: string;
+            /** Paid Cents */
+            paid_cents: number;
+            recap: components["schemas"]["RecapOut"] | null;
+            /** Status */
+            status: string;
+            /** Subject */
+            subject: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Tip Cents */
+            tip_cents: number;
+            /** Title */
+            title: string;
+            /** Tutor Name */
+            tutor_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1562,7 +1922,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved";
+            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder";
         };
         /** NotificationPrefsIn */
         NotificationPrefsIn: {
@@ -1582,14 +1942,14 @@ export interface components {
             bot_token?: string | null;
             /** Display Name */
             display_name: string;
-            policy: components["schemas"]["PolicyAcceptIn"];
+            policy?: components["schemas"]["PolicyAcceptIn"] | null;
             /** Preferred Language */
             preferred_language: string;
             /**
              * Role
              * @enum {string}
              */
-            role: "student" | "tutor";
+            role: "student" | "tutor" | "guardian";
         };
         /** PaymentOut */
         PaymentOut: {
@@ -1731,6 +2091,8 @@ export interface components {
             preferred_language: string;
             /** Role */
             role: string;
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -1740,6 +2102,8 @@ export interface components {
             display_name?: string | null;
             /** Preferred Language */
             preferred_language?: string | null;
+            /** Time Zone */
+            time_zone?: string | null;
         };
         /**
          * PublicReviewOut
@@ -1826,6 +2190,44 @@ export interface components {
             /** Tutor Net Cents */
             tutor_net_cents: number;
         };
+        /** RecapIn */
+        RecapIn: {
+            /** Next Steps */
+            next_steps: string;
+            /**
+             * Share
+             * @default false
+             */
+            share: boolean;
+            /** Topics */
+            topics: string;
+        };
+        /** RecapOut */
+        RecapOut: {
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /** Generated By */
+            generated_by: string;
+            /** Next Steps */
+            next_steps: string;
+            /** Shared At */
+            shared_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "shared";
+            /** Topics */
+            topics: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** RedirectOut */
         RedirectOut: {
             /** Url */
@@ -1908,6 +2310,51 @@ export interface components {
             tutor_id: string;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Can Accept */
+            can_accept: boolean;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Other Name */
+            other_name: string;
+            /** Proposed By Me */
+            proposed_by_me: boolean;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Task Title */
+            task_title: string;
+        };
+        /** SessionProposeIn */
+        SessionProposeIn: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** SlotsOut */
+        SlotsOut: {
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Slots */
+            slots: string[];
+            /** Tutor Time Zone */
+            tutor_time_zone: string | null;
         };
         /** TaskDraftOut */
         TaskDraftOut: {
@@ -2122,7 +2569,7 @@ export interface components {
         /** UnsubscribeOut */
         UnsubscribeOut: {
             /** Kind */
-            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved") | "all";
+            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder") | "all";
         };
         /** UploadIn */
         UploadIn: {
@@ -2883,6 +3330,106 @@ export interface operations {
             };
         };
     };
+    my_children_guardian_children_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianChildOut"][];
+                };
+            };
+        };
+    };
+    child_sessions_guardian_children__student_id__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianSessionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_invites_guardian_invites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianInviteOut"][];
+                };
+            };
+        };
+    };
+    accept_invite_guardian_invites__link_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -2944,6 +3491,141 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_availability_me_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+        };
+    };
+    put_availability_me_availability_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_guardians_me_guardians_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianLinkOut"][];
+                };
+            };
+        };
+    };
+    invite_guardian_me_guardians_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_guardian_me_guardians__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3104,6 +3786,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_sessions_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
                 };
             };
         };
@@ -3759,6 +4461,103 @@ export interface operations {
             };
         };
     };
+    get_recap_tasks__task_id__recap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecapOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_recap_tasks__task_id__recap_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_recap_tasks__task_id__recap_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     release_tasks__task_id__release_post: {
         parameters: {
             query?: never;
@@ -3878,6 +4677,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_tasks__task_id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_session_tasks__task_id__session_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionProposeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_session_tasks__task_id__session_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_slots_tasks__task_id__slots_get: {
+        parameters: {
+            query?: {
+                /** @description first day, in the tutor's zone */
+                start?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
                 };
             };
             /** @description Validation Error */

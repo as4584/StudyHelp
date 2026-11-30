@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { GuardianAccess } from "@/components/guardian-access";
+import { UpcomingSessions } from "@/components/scheduling";
 import { PolicyGate } from "@/components/policy-gate";
 import { PathHistory, SessionPath } from "@/components/study-path";
 import {
@@ -107,6 +109,8 @@ export default function StudyDesk() {
 
       <PolicyGate />
 
+      <UpcomingSessions />
+
       {tasks === null ? (
         <div className="rounded-[16px] border border-rule bg-sheet p-8">
           {loadError ? <LoadError error={loadError} onRetry={() => void load()} /> : <Skeleton lines={4} />}
@@ -121,6 +125,8 @@ export default function StudyDesk() {
         <Progress view={view} />
         <AskTutor premium={me.premium} />
       </div>
+
+      <GuardianAccess />
     </div>
   );
 }
