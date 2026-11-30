@@ -250,7 +250,7 @@ p {
  * the boot script in layout.tsx (and kept in sync by <HolidayTheme />); turn it off with
  * NEXT_PUBLIC_HOLIDAY_THEME=off. The pixel-art room IS the page background. Only readable
  * surfaces get frost: the header and footer bars and each block of page content. Frost is a light
- * paper tint at 92% plus blur, which keeps muted text above 4.5:1. A box-shadow of the same tint
+ * paper tint at 97% plus blur: status colours like --attention need near-paper backgrounds for 4.5:1. A box-shadow of the same tint
  * pads the frost without changing layout.
  */
 html[data-holiday] body {
@@ -265,7 +265,7 @@ html[data-holiday] body {
   image-rendering: pixelated;
 }
 html[data-holiday] {
-  --frost: rgb(251 250 247 / 0.92);
+  --frost: rgb(253 252 250 / 0.97);
 }
 html[data-holiday] header,
 html[data-holiday] footer,

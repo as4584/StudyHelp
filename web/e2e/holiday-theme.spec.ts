@@ -23,7 +23,15 @@ async function seriousAxe(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
-  return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
+  return violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map(
+      (v) =>
+        `${v.id}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => n.any.map((a) => a.message).join("; ") || n.target.join(" "))
+          .join(" | ")}`,
+    );
 }
 
 /** Waits until the scene has drawn (the room's top-left ceiling pixel is no longer blank). */
@@ -117,6 +125,23 @@ test("student dashboard in December stays readable", async ({ browser, page: ini
   }
   await page.context().close();
 });
+
+for (const [who, path] of [
+  ["tutor@demo.gsht", "/tutor"],
+  ["admin@demo.gsht", "/admin"],
+]) {
+  test(`${path} in December stays readable`, async ({ browser, page: initial }) => {
+    const page = await login(browser, who, initial.viewportSize());
+    await pinDate(page, DECEMBER);
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-holiday", "on");
+    await sceneDrawn(page);
+    await page.waitForTimeout(800);
+    await noSideScroll(page);
+    expect(await seriousAxe(page)).toEqual([]);
+    await page.context().close();
+  });
+}
 
 test("screenshots and animation frames", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one set of screenshots is enough");
