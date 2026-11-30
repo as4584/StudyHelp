@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.errors import TooMany
 from app.models.entities import (
     ConversationRead,
+    GuardianLink,
     NotificationOutbox,
     NotificationPreference,
     Profile,
@@ -446,6 +448,58 @@ async def _queue(
     return queued
 
 
+async def confirmed_email(session: AsyncSession, user_id: uuid.UUID) -> str:
+    """The user's sign-in email, lower-cased, ONLY if Supabase has confirmed it; else "".
+    Token claims are not proof of ownership (an unconfirmed sign-up still gets a token)."""
+    email = await session.scalar(text("select public.user_confirmed_email(:id)"), {"id": user_id})
+    return (email or "").strip().lower()
+
+
+# Address-only guardian emails a student can cause (consent requests + invites).
+GUARDIAN_MAIL_PER_DAY = 5
+GUARDIAN_MAIL_LIFETIME = 20
+GUARDIAN_RECIPIENT_COOLDOWN = timedelta(minutes=10)
+GUARDIAN_KINDS = ("guardian_consent_request", "guardian_invite")
+
+
+async def check_guardian_mail(session: AsyncSession, student_id: uuid.UUID, to_email: str) -> None:
+    """Refuse (429) a new address-only guardian email past the per-student caps or while the
+    recipient address was emailed moments ago by anyone (stops using us to spam a stranger)."""
+    invites = select(func.concat("guardian_invite:", GuardianLink.id)).where(
+        GuardianLink.student_id == student_id
+    )
+    mine = (
+        select(NotificationOutbox.created_at)
+        .where(
+            NotificationOutbox.user_id.is_(None),
+            NotificationOutbox.kind.in_(GUARDIAN_KINDS),
+            (NotificationOutbox.dedupe_key.like(f"guardian_consent:{student_id}:%"))
+            | NotificationOutbox.dedupe_key.in_(invites),
+        )
+        .subquery()
+    )
+    day_ago = datetime.now(UTC) - timedelta(days=1)
+    total, today = (
+        await session.execute(
+            select(func.count(), func.count().filter(mine.c.created_at >= day_ago)).select_from(
+                mine
+            )
+        )
+    ).one()
+    if total >= GUARDIAN_MAIL_LIFETIME or today >= GUARDIAN_MAIL_PER_DAY:
+        raise TooMany("too many parent or guardian emails; please contact support")
+    recent = await session.scalar(
+        select(func.count()).where(
+            NotificationOutbox.user_id.is_(None),
+            NotificationOutbox.kind.in_(GUARDIAN_KINDS),
+            func.lower(NotificationOutbox.to_email) == to_email.strip().lower(),
+            NotificationOutbox.created_at >= datetime.now(UTC) - GUARDIAN_RECIPIENT_COOLDOWN,
+        )
+    )
+    if recent:
+        raise TooMany("that address was emailed a few minutes ago; please try again later")
+
+
 async def notify_address(
     session: AsyncSession,
     *,
@@ -455,9 +509,17 @@ async def notify_address(
     params: dict[str, str],
     link_path: str,
     lang: str = "en",
+    quota_student: uuid.UUID | None = None,
 ) -> bool:
     """Queue one email to an address that may have no account yet (a guardian invite).
-    No preferences apply (there is no account to hold them); `dedupe_key` keeps it to one."""
+    No preferences apply (there is no account to hold them); `dedupe_key` keeps it to one.
+    `quota_student`: enforce that student's guardian-email caps when this would be new mail."""
+    if quota_student is not None:
+        already = await session.scalar(
+            select(func.count()).where(NotificationOutbox.dedupe_key == dedupe_key)
+        )
+        if not already:
+            await check_guardian_mail(session, quota_student, to_email)
     link = f"{get_settings().web_base_url.rstrip('/')}{link_path}"
     subject, body, page = render(
         kind, lang, recipient="", params=params, link=link, unsubscribe=None

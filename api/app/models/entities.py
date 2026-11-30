@@ -56,6 +56,10 @@ class Profile(Base):
     guardian_consent_decided_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
     )
+    # Set when a date of birth showed the student is under 13; later attempts are refused.
+    age_check_failed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # IANA name (e.g. "America/New_York"); null means the browser's own zone is used.
     time_zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()

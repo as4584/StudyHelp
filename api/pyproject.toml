@@ -60,3 +60,7 @@ markers = ["integration: needs the local Postgres (Supabase) stack"]
 
 [tool.ruff.lint.isort]
 known-third-party = ["alembic"]
+
+[tool.uv]
+# Transitive (via the AI provider SDKs); held at or above the advisory fix in 1.45.2.
+constraint-dependencies = ["opentelemetry-api>=1.45.2"]

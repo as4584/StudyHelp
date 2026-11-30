@@ -16,8 +16,7 @@ PARENT = "parent@example.com"
 
 
 async def guardian(make_user: UserFactory, email: str = PARENT) -> User:
-    g = await make_user("guardian")
-    return User(g.id, "guardian", make_token(str(g.id), email=email))
+    return await make_user("guardian", email=email)
 
 
 async def link(flow: Flow, g: User, email: str = PARENT) -> str:
@@ -266,7 +265,9 @@ async def test_guardian_has_no_write_actions_and_no_chat(
     assert r.json()["status"] == "delivered"
 
 
-async def test_revoking_ends_access(flow: Flow, make_user: UserFactory) -> None:
+async def test_revoking_ends_access(
+    flow: Flow, db: asyncpg.Connection, make_user: UserFactory
+) -> None:
     g = await guardian(make_user)
     await flow.to("paid")
     link_id = await link(flow, g)
@@ -276,6 +277,7 @@ async def test_revoking_ends_access(flow: Flow, make_user: UserFactory) -> None:
     r = await flow.client.get(f"/guardian/children/{flow.student.id}/sessions", headers=g.h)
     assert r.status_code == 404
     # Only the student can revoke their own links.
+    await db.execute("update notification_outbox set created_at = now() - interval '11 minutes'")
     link2 = (
         await flow.client.post("/me/guardians", headers=flow.student.h, json={"email": PARENT})
     ).json()["id"]

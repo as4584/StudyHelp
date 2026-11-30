@@ -25,6 +25,8 @@ from app.services.audit import audit
 log = logging.getLogger("guardians")
 
 MAX_LIVE_LINKS = 4
+# Revoked links count too: invite-revoke-invite must not become an email cannon.
+MAX_TOTAL_LINKS = 10
 PAID = ("held", "released")  # a refunded session payment is not money spent
 TIPS_PAID = ("paid", "transferred")
 
@@ -41,20 +43,21 @@ async def invite(
     mail = _norm(email)
     if mail == _norm(student.email):
         raise InvalidState("invite your parent or guardian with their own email, not yours")
-    live = list(
+    every = list(
         (
-            await session.execute(
-                select(GuardianLink).where(
-                    GuardianLink.student_id == student.id, GuardianLink.status != "revoked"
-                )
-            )
+            await session.execute(select(GuardianLink).where(GuardianLink.student_id == student.id))
         ).scalars()
     )
+    live = [link for link in every if link.status != "revoked"]
     for link in live:
         if _norm(link.guardian_email) == mail:
             return link
     if len(live) >= MAX_LIVE_LINKS:
         raise TooMany(f"you can invite up to {MAX_LIVE_LINKS} parents or guardians")
+    if len(every) >= MAX_TOTAL_LINKS:
+        raise TooMany("too many parent or guardian invites; please contact support")
+    if send:  # checked before the link exists, so a refused invite leaves nothing behind
+        await notifications.check_guardian_mail(session, student.id, mail)
     link = GuardianLink(student_id=student.id, guardian_email=mail, status="pending")
     session.add(link)
     try:
@@ -121,7 +124,7 @@ async def revoke(session: AsyncSession, student: CurrentUser, link_id: uuid.UUID
 
 
 async def pending_invites(session: AsyncSession, guardian: CurrentUser) -> list[GuardianInviteOut]:
-    mail = _norm(guardian.email)
+    mail = await notifications.confirmed_email(session, guardian.id)
     if not mail:
         return []
     rows = (
@@ -143,14 +146,10 @@ async def pending_invites(session: AsyncSession, guardian: CurrentUser) -> list[
 
 
 async def accept(session: AsyncSession, guardian: CurrentUser, link_id: uuid.UUID) -> None:
+    mail = await notifications.confirmed_email(session, guardian.id)
     link = await session.get(GuardianLink, link_id, with_for_update=True)
-    # Only the guardian whose verified sign-in email was invited can accept.
-    if (
-        link is None
-        or link.status != "pending"
-        or not _norm(guardian.email)
-        or _norm(link.guardian_email) != _norm(guardian.email)
-    ):
+    # Only the guardian whose CONFIRMED sign-in email was invited can accept.
+    if link is None or link.status != "pending" or not mail or _norm(link.guardian_email) != mail:
         raise NotFound("invite not found")
     link.status, link.guardian_id, link.accepted_at = "active", guardian.id, datetime.now(UTC)
     audit(

@@ -340,8 +340,8 @@ why = "recap drafts are capped per tutor per day"
 
 [[mutant]]
 file = "app/services/guardians.py"
-old = "        or _norm(link.guardian_email) != _norm(guardian.email)\n"
-new = ""
+old = " or _norm(link.guardian_email) != mail:"
+new = ":"
 why = "only the invited email can accept"
 
 [[mutant]]
@@ -526,7 +526,7 @@ why = "only verified guardian consent lets a minor book"
 
 [[mutant]]
 file = "app/services/policies.py"
-old = "        or not _same_email(p.guardian_email, guardian.email)\n"
+old = "        or not _same_email(p.guardian_email, mail)\n"
 new = ""
 why = "only the guardian signed in with the email on record can approve"
 
@@ -553,3 +553,155 @@ file = "app/services/policies.py"
 old = "    if not await _send_request(session, profile, hour):"
 new = "    if False:"
 why = "resend is limited to once an hour"
+
+# ---------------------------------------------------------------- Security hardening
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    mail = await notifications.confirmed_email(session, guardian.id)\n    p = await session.get("
+new = "    mail = (guardian.email or \"\").strip().lower()\n    p = await session.get("
+why = "consent needs a confirmed email, not a token claim"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "    mail = await notifications.confirmed_email(session, guardian.id)\n    link = await session.get("
+new = "    mail = _norm(guardian.email)\n    link = await session.get("
+why = "invite acceptance needs a confirmed email, not a token claim"
+
+[[mutant]]
+file = "alembic/versions/0019_security_hardening.py"
+old = "where id = uid and email_confirmed_at is not null"
+new = "where id = uid"
+why = "an unconfirmed address is no proof of ownership"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if total >= GUARDIAN_MAIL_LIFETIME or today"
+new = "if today"
+why = "lifetime cap on guardian emails"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = " or today >= GUARDIAN_MAIL_PER_DAY:"
+new = ":"
+why = "daily cap on guardian emails"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "    if recent:\n        raise TooMany"
+new = "    if False:\n        raise TooMany"
+why = "per-recipient cooldown"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "            | NotificationOutbox.dedupe_key.in_(invites),\n"
+new = ""
+why = "invite emails (incl. revoked links) count toward the cap"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "        quota_student=profile.id,\n"
+new = ""
+why = "consent requests are capped"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "    if len(every) >= MAX_TOTAL_LINKS:"
+new = "    if False:"
+why = "revoked links count toward the invite total"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "        await notifications.check_guardian_mail(session, student.id, mail)"
+new = "        pass"
+why = "invites are capped"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        and await _tutor_may_see_open(session, user.id, task)\n"
+new = ""
+why = "open task by id follows the feed's rules"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    return student is not None and student.is_active and not policies.awaits_consent(student)"
+new = "    return student is not None and student.is_active"
+why = "no tutor sees a minor's request before guardian consent"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    if tp is None or task.level not in tp.levels:\n        return False"
+new = "    if tp is None:\n        return False"
+why = "open task by id only at levels the tutor teaches"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "Profile.is_active.is_(True), policies.may_be_tutored()"
+new = "Profile.is_active.is_(True)"
+why = "minors awaiting consent leave the feed"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "        Profile.date_of_birth <= adult_cutoff(),"
+new = "        Profile.date_of_birth >= adult_cutoff(),"
+why = "adults' requests stay in the feed"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        message = contact_filter.redact(message)"
+new = "        pass"
+why = "contact info removed from bids involving a minor"
+
+[[mutant]]
+file = "app/services/chat.py"
+old = "        body = contact_filter.redact(body)"
+new = "        pass"
+why = "contact info removed from chat involving a minor"
+
+[[mutant]]
+file = "app/services/chat.py"
+old = "    if policies.is_minor(user.profile) or policies.is_minor(other):"
+new = "    if True:"
+why = "adults' chat is not redacted"
+
+[[mutant]]
+file = "alembic/versions/0012_reviews_badges.py"
+old = "        \" using (hidden_at is null)\"\n    )"
+new = "        \" using (true)\"\n    )"
+why = "hidden reviews are invisible through RLS"
+
+[[mutant]]
+file = "alembic/versions/0019_security_hardening.py"
+old = "set allowed_mime_types = array['image/jpeg',"
+new = "set allowed_mime_types = array['image/*',"
+why = "task files: raster images only (no SVG)"
+
+[[mutant]]
+file = "app/routers/me.py"
+old = "    await bot_check.verify(body.bot_token)"
+new = "    await bot_check.verify(body.bot_token, \"6.6.6.6\")"
+why = "no client-supplied IP to Turnstile"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    if profile.age_check_failed_at is not None:\n        raise Forbidden(UNDER_13)"
+new = "    if False:\n        raise Forbidden(UNDER_13)"
+why = "a failed under-13 check is remembered"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "            profile.age_check_failed_at = datetime.now(UTC)\n"
+new = ""
+why = "a failed under-13 check is recorded"
+
+[[mutant]]
+file = "app/routers/whiteboard.py"
+old = "    body.scene = safe_scene(body.scene)\n"
+new = ""
+why = "whiteboard drops embeds and links"
+
+[[mutant]]
+file = "app/routers/whiteboard.py"
+old = "if k != \"link\""
+new = "if True"
+why = "whiteboard drops element links"
