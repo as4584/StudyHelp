@@ -141,3 +141,31 @@ async def test_cron_endpoint_runs_the_payouts(
         monkeypatch.delenv("CRON_SECRET")
         get_settings.cache_clear()
     assert await db.fetchval("select count(*) from transfers") == 1
+
+
+async def _tip(flow: Flow, db) -> None:  # type: ignore[no-untyped-def]
+    r = await flow.client.post(
+        f"/tasks/{flow.task_id}/tips", headers=flow.student.h, json={"amount_cents": 500}
+    )
+    sid = r.json()["url"].split("?")[0].rsplit("/", 1)[1]
+    await flow.client.post(f"/simulated/checkout/{sid}/complete", headers=flow.student.h)
+
+
+async def test_a_tip_waits_out_its_own_hold(flow: Flow, db) -> None:  # type: ignore[no-untyped-def]
+    from app.core.db import get_sessionmaker
+    from app.providers.payments import get_gateway
+
+    await _released(flow, db)
+    await _tip(flow, db)
+    await db.execute("update payments set payout_after = now() - interval '1 second'")
+    async with get_sessionmaker()() as s:
+        assert await payments.pay_out_due(s, get_gateway()) == {"payouts": 1}  # payment only
+    assert await db.fetchval("select status from tips") == "paid"
+
+
+async def test_a_disputed_session_payment_freezes_its_tips(flow: Flow, db) -> None:  # type: ignore[no-untyped-def]
+    charge = await _released(flow, db)
+    await _tip(flow, db)
+    assert await send("evt_d8", "charge.dispute.created", dispute(charge)) == "processed"
+    assert await pay_out_now(db) == 0
+    assert await db.fetchval("select status from tips") == "paid"

@@ -23,6 +23,12 @@ async def test_release_pressed_many_times_pays_the_tutor_once(flow: Flow, db) ->
     rs = await _burst(flow, "post", f"/tasks/{flow.task_id}/release", flow.student.h)
     assert _codes(rs).count(200) == 1, _codes(rs)
     assert all(c < 500 for c in _codes(rs)), _codes(rs)
+    assert await db.fetchval("select count(*) from transfers") == 0  # held 7 days first
+    released = "select count(*) from payment_events where kind = 'payment.released'"
+    assert await db.fetchval(released) == 1
+    from tests.integration.test_payments import pay_out_now
+
+    assert await pay_out_now(db) == 1
     assert await db.fetchval("select count(*) from transfers where payment_id is not null") == 1
 
 

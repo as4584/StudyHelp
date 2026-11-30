@@ -706,7 +706,6 @@ async def _pay_out_due(
             .where(
                 Payment.status == "released",
                 Payment.payout_after <= now,
-                Payment.disputed_at.is_(None),
                 Payment.tutor_id.in_(accounts.keys()),
                 Payment.task_id.not_in(_frozen_tasks()),
                 ~select(Transfer.id).where(Transfer.payment_id == Payment.id).exists(),

@@ -2017,7 +2017,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder";
+            kind: "offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder" | "chargeback";
         };
         /** NotificationPrefsIn */
         NotificationPrefsIn: {
@@ -2344,6 +2344,8 @@ export interface components {
         };
         /** ReleaseOut */
         ReleaseOut: {
+            /** Payout After */
+            payout_after?: string | null;
             /** Queued */
             queued: boolean;
             transfer?: components["schemas"]["TransferOut"] | null;
@@ -2678,7 +2680,7 @@ export interface components {
         /** UnsubscribeOut */
         UnsubscribeOut: {
             /** Kind */
-            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder") | "all";
+            kind: ("offer_received" | "hired" | "payment_received" | "new_message" | "task_delivered" | "dispute_opened" | "dispute_resolved" | "session_reminder" | "chargeback") | "all";
         };
         /** UploadIn */
         UploadIn: {
