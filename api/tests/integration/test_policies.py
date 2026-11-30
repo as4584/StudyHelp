@@ -291,10 +291,8 @@ async def test_guardian_is_emailed_and_resend_is_limited(
         return [r["to_email"] for r in rows]
 
     assert await queued() == ["lani@example.com"]
-    # Not straight away: the same address isn't emailed again within a few minutes.
-    r = await client.post("/me/policy/guardian/resend", headers=student.h)
-    assert r.status_code == 429 and "few minutes" in r.text
-    await db.execute("update notification_outbox set created_at = now() - interval '11 minutes'")
+    # The student's own resend goes out straight away (per-student caps limit it, not the
+    # cooldown that stops other students emailing the same stranger).
     r = await client.post("/me/policy/guardian/resend", headers=student.h)
     assert r.status_code == 200, r.text
     assert len(await queued()) == 2

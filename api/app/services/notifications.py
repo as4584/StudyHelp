@@ -449,17 +449,20 @@ GUARDIAN_KINDS = ("guardian_consent_request", "guardian_invite")
 
 async def check_guardian_mail(session: AsyncSession, student_id: uuid.UUID, to_email: str) -> None:
     """Refuse (429) a new address-only guardian email past the per-student caps or while the
-    recipient address was emailed moments ago by anyone (stops using us to spam a stranger)."""
+    recipient address was emailed moments ago because of another student (stops using us to spam
+    a stranger)."""
     invites = select(func.concat("guardian_invite:", GuardianLink.id)).where(
         GuardianLink.student_id == student_id
+    )
+    own = (NotificationOutbox.dedupe_key.like(f"guardian_consent:{student_id}:%")) | (
+        NotificationOutbox.dedupe_key.in_(invites)
     )
     mine = (
         select(NotificationOutbox.created_at)
         .where(
             NotificationOutbox.user_id.is_(None),
             NotificationOutbox.kind.in_(GUARDIAN_KINDS),
-            (NotificationOutbox.dedupe_key.like(f"guardian_consent:{student_id}:%"))
-            | NotificationOutbox.dedupe_key.in_(invites),
+            own,
         )
         .subquery()
     )
@@ -479,6 +482,8 @@ async def check_guardian_mail(session: AsyncSession, student_id: uuid.UUID, to_e
             NotificationOutbox.kind.in_(GUARDIAN_KINDS),
             func.lower(NotificationOutbox.to_email) == to_email.strip().lower(),
             NotificationOutbox.created_at >= datetime.now(UTC) - GUARDIAN_RECIPIENT_COOLDOWN,
+            # A student's own resend is limited by the caps above (and hourly resend), not this.
+            ~own,
         )
     )
     if recent:
