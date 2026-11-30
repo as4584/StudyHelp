@@ -73,6 +73,15 @@ jobs:
         working-directory: api
         run: uv run --frozen python scripts/mutate.py
 
+      - name: Keep holiday theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: holiday-theme-${{ github.run_id }}
+          path: artifacts/holiday-theme/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Keep diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v5
