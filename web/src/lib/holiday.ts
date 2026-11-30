@@ -16,6 +16,15 @@ export function inHolidayWindow(now: Date): boolean {
 const EXCLUDED = /^\/tasks\/[^/]+\/call/;
 
 /**
+ * Inline <head> script: sets html[data-holiday] before first paint, so the themed layout (scene
+ * band, frosted panels) is there from the start and nothing shifts. Mirrors holidayActive().
+ */
+export function holidayBootScript(flag: string | undefined = process.env.NEXT_PUBLIC_HOLIDAY_THEME): string {
+  if (!holidayFlagOn(flag)) return "";
+  return `(function(){try{var p=window.__HOLIDAY_NOW__,d=p?new Date(p):new Date(),m=d.getMonth();if(!(m===11||(m===0&&d.getDate()<=6)))return;if(${EXCLUDED}.test(location.pathname))return;document.documentElement.dataset.holiday="on"}catch(e){}})()`;
+}
+
+/**
  * Where the 320x180 pixel scene sits on a viewport: a whole-number scale (crisp pixels), large
  * enough to cover the screen but never so large that the fireplace and tree (about 150 scene px
  * around FOCUS_X) stop fitting side by side. Horizontally it centres on that focal point.
@@ -32,7 +41,9 @@ export function sceneLayout(vw: number, vh: number): { s: number; left: number; 
   const w = SCENE_W * s;
   const h = SCENE_H * s;
   const left = Math.round(Math.min(0, Math.max(vw - w, vw / 2 - FOCUS_X * s)));
-  const top = Math.round((vh - h) / 2);
+  // Shorter than the screen (phones): pin it just under the header, so the fireplace and tree sit
+  // in the scene band at the top of the home page; below it the floor tone continues.
+  const top = h < vh ? Math.min(56, Math.round((vh - h) / 2)) : Math.round((vh - h) / 2);
   return { s, left, top };
 }
 

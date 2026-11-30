@@ -246,10 +246,12 @@ p {
 }
 
 /*
- * Winter holiday theme (December 1 – January 6), switched on by <HolidayTheme /> through
- * html[data-holiday]; turn it off with NEXT_PUBLIC_HOLIDAY_THEME=off. A pixel-art room sits
- * behind the page (fixed, crisp nearest-neighbour scaling). Page chrome and content sit on a
- * near-opaque frosted paper layer, so text keeps the same AA contrast as on plain paper.
+ * Winter holiday theme (December 1 – January 6). html[data-holiday] is set before first paint by
+ * the boot script in layout.tsx (and kept in sync by <HolidayTheme />); turn it off with
+ * NEXT_PUBLIC_HOLIDAY_THEME=off. The pixel-art room IS the page background. Only readable
+ * surfaces get frost: the header and footer bars and each block of page content. Frost is a light
+ * paper tint at 92% plus blur, which keeps muted text above 4.5:1. A box-shadow of the same tint
+ * pads the frost without changing layout.
  */
 html[data-holiday] body {
   background: #120a12;
@@ -262,13 +264,31 @@ html[data-holiday] body {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
 }
-html[data-holiday] #main,
+html[data-holiday] {
+  --frost: rgb(251 250 247 / 0.92);
+}
 html[data-holiday] header,
-html[data-holiday] footer {
-  background: rgb(247 246 242 / 0.95);
+html[data-holiday] footer,
+html[data-holiday] #main > :not([data-holiday-showcase]),
+html[data-holiday] [data-holiday-showcase] > section:first-child > div:first-child,
+html[data-holiday] [data-holiday-showcase] > :not(:first-child) {
+  background: var(--frost);
+  box-shadow: 0 0 0 12px var(--frost);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-radius: var(--radius-sheet);
+}
+html[data-holiday] header,
+html[data-holiday] footer {
+  box-shadow: none;
+}
+/* Phones and tablets: a band of the scene (fireplace and tree) under the header on the home page. */
+@media (max-width: 1023px) {
+  html[data-holiday] [data-holiday-showcase]::before {
+    content: "";
+    display: block;
+    height: 35vh;
+  }
 }
 
 /*
