@@ -340,15 +340,45 @@ async def notify(
     delay_s: int = 0,
 ) -> bool:
     """Queue one email in the caller's transaction. Returns False when nothing was queued
-    (preference off, no email address, inactive account, or already queued)."""
+    (preference off, no email address, inactive account, already queued, or the queueing
+    itself failed). An email is a side effect: it must never fail the offer, hire, payment or
+    dispute that triggered it, so it runs in a savepoint and errors are logged, not raised."""
+    try:
+        async with session.begin_nested():
+            return await _queue(
+                session,
+                user_id=user_id,
+                kind=kind,
+                dedupe_key=dedupe_key,
+                params=params,
+                link_path=link_path,
+                conversation_id=conversation_id,
+                delay_s=delay_s,
+            )
+    except Exception:
+        log.exception("notification not queued", extra={"kind": kind})
+        return False
+
+
+async def _queue(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    kind: str,
+    dedupe_key: str,
+    params: dict[str, str],
+    link_path: str,
+    conversation_id: uuid.UUID | None,
+    delay_s: int,
+) -> bool:
     if not await _enabled(session, user_id, kind):
         return False
     profile = await session.get(Profile, user_id)
     if profile is None or not profile.is_active:
         return False
-    email = await session.scalar(
-        text("select email from auth.users where id = :id"), {"id": user_id}
-    )
+    # Supabase keeps the auth schema closed to app roles; public.user_email() (migration
+    # 0017) is a narrow SECURITY DEFINER lookup that returns only this one address.
+    email = await session.scalar(text("select public.user_email(:id)"), {"id": user_id})
     if not email:
         return False
     link = f"{get_settings().web_base_url.rstrip('/')}{link_path}"

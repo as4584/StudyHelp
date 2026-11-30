@@ -364,3 +364,30 @@ def test_smtp_only_when_fully_configured(monkeypatch: pytest.MonkeyPatch) -> Non
         notifications.OutgoingEmail(to="a@b.c", subject="S", text="plain", html="<p>h</p>"),
     )
     assert msg.is_multipart() and msg["Subject"] == "S"
+
+
+async def test_a_failing_email_never_fails_the_offer(flow: Flow, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # Production once had no access to auth.users: every offer 500'd because the email
+    # lookup raised inside the request. Queueing is a side effect and must stay one.
+    async def boom(*_a, **_k):  # type: ignore[no-untyped-def]
+        raise RuntimeError("email lookup unavailable")
+
+    monkeypatch.setattr(notifications, "_queue", boom)
+    await flow.to("hired")  # offer + hire both still succeed
+    assert mails_to(flow.student) == [] and mails_to(flow.tutor) == []
+
+
+async def test_browser_roles_cannot_look_up_emails(db) -> None:  # type: ignore[no-untyped-def]
+    for role in ("anon", "authenticated"):
+        assert not await db.fetchval(
+            "select has_function_privilege($1, 'public.user_email(uuid)', 'execute')", role
+        )
+
+
+def test_app_code_never_reads_the_auth_schema_directly() -> None:
+    # Supabase denies app roles the auth schema; use public.user_email() instead.
+    from pathlib import Path
+
+    app = Path(__file__).resolve().parents[2] / "app"
+    hits = [p.name for p in app.rglob("*.py") if "auth.users" in p.read_text(encoding="utf-8")]
+    assert hits == [], hits
