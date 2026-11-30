@@ -144,6 +144,16 @@ class StripeGateway:
         )
         return str(refund.id)
 
+    async def reverse_transfer(self, *, transfer_id: str, idempotency_key: str) -> str:
+        reversal = await self._call(
+            "transfer.reverse",
+            self._client.transfers.reversals.create,
+            transfer_id,
+            {},
+            {"idempotency_key": idempotency_key},
+        )
+        return str(reversal.id)
+
     async def resolve_charge(self, payment_intent_id: str) -> str | None:
         pi = await self._call(
             "payment_intent.retrieve", self._client.payment_intents.retrieve, payment_intent_id

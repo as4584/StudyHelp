@@ -73,6 +73,9 @@ class FakeGateway:
     async def refund(self, *, charge_id: str, idempotency_key: str) -> str:
         return self._id("re", idempotency_key)
 
+    async def reverse_transfer(self, *, transfer_id: str, idempotency_key: str) -> str:
+        return self._id("trr", idempotency_key)
+
     async def resolve_charge(self, payment_intent_id: str) -> str | None:
         return payment_intent_id.replace("pi_", "ch_", 1)
 

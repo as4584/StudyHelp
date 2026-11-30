@@ -43,6 +43,7 @@ KINDS: dict[str, tuple[str, ...]] = {
     "dispute_opened": ("student", "tutor"),
     "dispute_resolved": ("student", "tutor"),
     "session_reminder": ("student", "tutor"),
+    "chargeback": ("admin",),
 }
 ALL = "all"
 MAX_ATTEMPTS = 5
@@ -182,6 +183,20 @@ TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
             "Tu sesión empieza en 15 minutos",
             "Tu sesión con {name} para “{title}” empieza en 15 minutos.",
             "Unirte a la llamada",
+        ),
+    },
+    "chargeback": {
+        "en": (
+            "Chargeback update: “{title}”",
+            "{name} disputed (or a dispute closed on) {amount} for “{title}”. Payouts for this"
+            " session are frozen while it is open; check the payment ledger.",
+            "Open admin",
+        ),
+        "es": (
+            "Actualización de contracargo: “{title}”",
+            "{name} disputó (o se cerró una disputa por) {amount} en “{title}”. Los pagos de"
+            " esta sesión están congelados mientras siga abierta; revisa el registro de pagos.",
+            "Abrir administración",
         ),
     },
 }

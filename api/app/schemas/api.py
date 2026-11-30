@@ -408,9 +408,11 @@ class TransferOut(ORM):
 
 
 class ReleaseOut(BaseModel):
-    # queued: the tutor's payout account isn't ready; the transfer happens once it is.
+    # queued: the transfer to the tutor is made later, after the chargeback hold (and once
+    # their payout account is ready). Always true since payouts are held.
     queued: bool
     transfer: TransferOut | None = None
+    payout_after: datetime | None = None
 
 
 class TaskPaymentState(BaseModel):
@@ -710,6 +712,7 @@ NotificationKind = Literal[
     "dispute_opened",
     "dispute_resolved",
     "session_reminder",
+    "chargeback",
 ]
 
 

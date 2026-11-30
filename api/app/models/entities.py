@@ -268,6 +268,10 @@ class Payment(Base):
     checkout_session_id: Mapped[str | None] = mapped_column(String, nullable=True, unique=True)
     payment_intent_id: Mapped[str | None] = mapped_column(String, nullable=True)
     charge_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Released: the cron transfers the tutor's share no earlier than this (chargeback window).
+    payout_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A chargeback was opened on the charge: nothing more for this task is paid out.
+    disputed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -328,6 +332,8 @@ class Tip(Base):
     status: Mapped[str] = mapped_column(String, default="pending")
     checkout_session_id: Mapped[str | None] = mapped_column(String, nullable=True, unique=True)
     charge_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    payout_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    disputed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _created()
 
 
