@@ -1099,6 +1099,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recordings
+         * @description Student, hired tutor, linked guardian or admin; everyone else 404.
+         */
+        get: operations["list_recordings_tasks__task_id__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/recordings/{recording_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recording Link */
+        post: operations["recording_link_tasks__task_id__recordings__recording_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/release": {
         parameters: {
             query?: never;
@@ -1255,6 +1292,27 @@ export interface paths {
         put?: never;
         /** Join Video */
         post: operations["join_video_tasks__task_id__video_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/video/recording-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge Recording Notice
+         * @description The participant read "This session is recorded for safety and dispute resolution" and
+         *     agreed. Logged with their user id and the time; required before joining a recorded call.
+         */
+        post: operations["acknowledge_recording_notice_tasks__task_id__video_recording_notice_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2337,6 +2395,43 @@ export interface components {
              */
             updated_at: string;
         };
+        /** RecordingLinkOut */
+        RecordingLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Url */
+            url: string;
+        };
+        /** RecordingOut */
+        RecordingOut: {
+            /** Duration S */
+            duration_s: number | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "starting" | "active" | "stopping" | "complete" | "failed";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
         /** RedirectOut */
         RedirectOut: {
             /** Url */
@@ -2727,6 +2822,11 @@ export interface components {
             expires_at: string;
             /** Identity */
             identity: string;
+            /**
+             * Recording
+             * @default false
+             */
+            recording: boolean;
             /** Room */
             room: string;
             /** Token */
@@ -2738,6 +2838,21 @@ export interface components {
         VideoStatusOut: {
             /** Joinable */
             joinable: boolean;
+            /**
+             * Notice Acknowledged
+             * @default false
+             */
+            notice_acknowledged: boolean;
+            /**
+             * Recording
+             * @default false
+             */
+            recording: boolean;
+            /**
+             * Recording Notice
+             * @default false
+             */
+            recording_notice: boolean;
             /**
              * Status
              * @enum {string}
@@ -4765,6 +4880,69 @@ export interface operations {
             };
         };
     };
+    list_recordings_tasks__task_id__recordings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recording_link_tasks__task_id__recordings__recording_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     release_tasks__task_id__release_post: {
         parameters: {
             query?: never;
@@ -5145,6 +5323,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VideoJoinOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledge_recording_notice_tasks__task_id__video_recording_notice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

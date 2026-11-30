@@ -71,6 +71,10 @@ export default function CallPage() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [canRestart, setCanRestart] = useState(false); // ended here, task still funded
   const [remotes, setRemotes] = useState<Remote[]>([]);
+  // Recording on: this person must acknowledge the notice before the server issues a join token.
+  const [noticeNeeded, setNoticeNeeded] = useState(false);
+  const [acking, setAcking] = useState(false);
+  const [recording, setRecording] = useState(false); // an egress is running in this call now
   const room = useRef<Room | null>(null);
   const chat = useCallChat(id, me);
   const local = useRef<{ cam: LocalVideoTrack | null; mic: LocalAudioTrack | null }>({ cam: null, mic: null });
@@ -89,6 +93,10 @@ export default function CallPage() {
       }
       if (s.status === "ended" && !s.joinable) return live && setPhase("ended");
       if (!s.joinable) return live && setPhase("not-open");
+      if (live) {
+        setNoticeNeeded(s.recording_notice && !s.notice_acknowledged);
+        setRecording(s.recording);
+      }
       const lk = await import("livekit-client");
       const res = lk.VideoPresets.h720.resolution;
       let tracks: (LocalVideoTrack | LocalAudioTrack)[] = [];
@@ -150,9 +158,15 @@ export default function CallPage() {
     try {
       j = await api<Join>(`/tasks/${id}/video/join`, { method: "POST" });
     } catch (e) {
+      if (e instanceof ApiError && e.code === "recording_consent_required") {
+        setNoticeNeeded(true);
+        setPhase("preview");
+        return;
+      }
       setPhase(e instanceof ApiError && e.status === 409 ? "ended" : "error");
       return;
     }
+    setRecording(j.recording ?? false);
     if (isDemo(j.url)) return setPhase("demo");
     const lk = await import("livekit-client");
     // Light on the server: the SFU forwards only the layers each viewer can actually display.
@@ -168,12 +182,14 @@ export default function CallPage() {
       .on(lk.RoomEvent.ParticipantDisconnected, () => syncRemotes(r))
       .on(lk.RoomEvent.Reconnecting, () => setPhase("reconnecting"))
       .on(lk.RoomEvent.Reconnected, () => setPhase("connected"))
+      .on(lk.RoomEvent.RecordingStatusChanged, (on: boolean) => setRecording(on))
       .on(lk.RoomEvent.LocalTrackUnpublished, (pub) => {
         // "Stop sharing" from the browser's own bar ends the share, not the call.
         if (pub.source === lk.Track.Source.ScreenShare) setSharing(false);
       })
       .on(lk.RoomEvent.Disconnected, (reason) => {
         setRemotes([]);
+        setRecording(false);
         setPhase(reason === lk.DisconnectReason.ROOM_DELETED ? "ended" : "left");
       });
     try {
@@ -185,6 +201,18 @@ export default function CallPage() {
       setPhase("error");
     }
   }, [id, syncRemotes]);
+
+  const acknowledgeNotice = async () => {
+    setAcking(true);
+    try {
+      await api(`/tasks/${id}/video/recording-notice`, { method: "POST" });
+      setNoticeNeeded(false);
+    } catch {
+      setNotice("We couldn't save your answer. Check your connection and try again.");
+    } finally {
+      setAcking(false);
+    }
+  };
 
   const toggleCam = async () => {
     if (!cam) return;
@@ -351,6 +379,45 @@ export default function CallPage() {
         </p>
       )}
       {notice && <p className="mb-4 text-[14px] text-muted">{notice}</p>}
+      {inCall && recording && (
+        <p
+          role="status"
+          data-testid="recording-indicator"
+          className="sticky top-2 z-10 mb-3 inline-flex items-center gap-2 rounded-full bg-danger px-3 py-1 text-[13px] font-semibold text-white shadow"
+        >
+          <span className="size-2 animate-pulse rounded-full bg-white" aria-hidden /> Recording
+        </p>
+      )}
+      {noticeNeeded && (phase === "preview" || phase === "connecting") && (
+        <section
+          role="alertdialog"
+          aria-labelledby="recording-notice-title"
+          aria-describedby="recording-notice-body"
+          data-testid="recording-notice"
+          className="mb-4 rounded-[10px] border-2 border-danger p-4"
+        >
+          <h2 id="recording-notice-title" className="text-[16px] font-semibold text-ink">
+            This session is recorded for safety and dispute resolution
+          </h2>
+          <p id="recording-notice-body" className="mt-1.5 text-[14px] leading-relaxed text-ink-2">
+            The call&apos;s audio, video and shared screens are recorded while the tutor is in the call. The recording
+            is kept privately for 90 days (longer only while a dispute about this session is open) and then deleted.
+            Only the student, the tutor, the student&apos;s linked parent or guardian, and our staff can watch it. You
+            can&apos;t join a recorded session without agreeing.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={acknowledgeNotice} loading={acking}>
+              I understand and agree
+            </Button>
+            <Link
+              href={`/tasks/${id}`}
+              className="tap inline-flex items-center rounded-[7px] px-3 text-[14px] font-semibold text-muted hover:text-ink"
+            >
+              Don&apos;t join
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Stage: a shared screen takes the room; cameras become secondary tiles. */}
       <div id="call-stage" className="relative grid scroll-mt-2 gap-3">
@@ -424,7 +491,7 @@ export default function CallPage() {
           onOpen={() => !chat.wide && chat.open && chat.setOpen(false)}
         />
         {phase === "preview" || phase === "connecting" ? (
-          <Button onClick={join} loading={phase === "connecting"}>
+          <Button onClick={join} loading={phase === "connecting"} disabled={noticeNeeded}>
             Join session
           </Button>
         ) : (

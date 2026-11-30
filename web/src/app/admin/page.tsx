@@ -17,6 +17,7 @@ import {
   inputCls,
   useAction,
 } from "@/components/ui";
+import { SessionRecordings } from "@/components/recordings";
 import { useToast } from "@/components/toast";
 import { TrustAdmin } from "@/components/trust-admin";
 import { api, money, type Schemas } from "@/lib/api";
@@ -316,6 +317,7 @@ function DisputeRow({
         />
       </div>
       <p className="mt-1.5 font-serif text-[16px] leading-relaxed text-ink">{d.reason}</p>
+      <SessionRecordings taskId={d.task_id} />
       {d.status === "open" ? (
         <div className="mt-3 space-y-2">
           <input

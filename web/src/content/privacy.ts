@@ -22,7 +22,7 @@ Tutor applications: subjects, levels, experience, rate, bio and any documents yo
 
 Learning activity: the help requests you post, offers, messages between students and tutors (and their translations), files you share in a session, questions you ask the AI study helper, reviews, and dispute reports.
 
-Video sessions: sessions may be recorded for safety and quality, as described in the Student and Tutor policies.
+Video sessions: Video calls are recorded (audio, video and shared screens) for safety and dispute resolution. Before joining a recorded call, each participant sees a notice and must agree; a red "Recording" sign shows during the call. Recordings are kept privately for 90 days, or longer only while a dispute about that session is open, and then deleted. Only the student, the tutor, the student's linked parent or guardian, and Company staff can watch them. We log when each participant agreed to the recording notice.
 
 Payments: payments are processed by our payment processor, Stripe. We receive the payment status and amounts; we never see or store your full card number.
 
@@ -42,7 +42,9 @@ We do not sell your personal information, and we do not use it for third-party a
 
 The other person in your session sees what they need: your display name, photo, messages, shared files and session details.
 
-Service providers that run parts of the platform for us (for example payments, hosting, translation and video) process information only to provide that service.
+Session recordings are shared only with the student, the tutor, the student's linked parent or guardian, and Company staff (for example, to resolve a dispute), through links that expire after five minutes.
+
+Service providers that run parts of the platform for us (for example payments, hosting, translation, video and recording storage) process information only to provide that service.
 
 Authorities, when the law requires it or when someone may be in danger.
 

@@ -18,7 +18,7 @@ async def test_health_is_public_and_identifies_release(client: httpx.AsyncClient
     assert body["providers"]["payments_mode"] == "demo"  # drives the site's demo labels
     r = await client.get("/ready")
     assert r.status_code == 200
-    assert r.json()["providers"]["schema"] == "0018_verified_guardian_consent"
+    assert r.json()["providers"]["schema"] == "0021_session_recordings"
 
 
 async def test_no_token(client: httpx.AsyncClient) -> None:

@@ -23,6 +23,8 @@ class StorageProvider(Protocol):
 
     async def signed_download(self, bucket: str, path: str, expires_in: int = 300) -> str: ...
 
+    async def delete(self, bucket: str, path: str) -> None: ...
+
 
 class SupabaseStorage:
     def __init__(self, settings: Settings) -> None:
@@ -63,8 +65,27 @@ class SupabaseStorage:
             raise ProviderError(f"storage download sign failed ({resp.status_code})")
         return f"{self._base}{resp.json()['signedURL']}"
 
+    async def delete(self, bucket: str, path: str) -> None:
+        """Remove one object. Deleting an object that is already gone is not an error."""
+        url = f"{self._base}/object/{bucket}"
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                resp = await client.request(
+                    "DELETE", url, headers=self._headers, json={"prefixes": [path]}
+                )
+        except httpx.HTTPError as exc:
+            raise ProviderError("storage delete failed (unreachable)") from exc
+        if resp.status_code >= 400:
+            raise ProviderError(f"storage delete failed ({resp.status_code})")
+
 
 class FakeStorage:
+    def __init__(self) -> None:
+        self.deleted: list[tuple[str, str]] = []
+
+    async def delete(self, bucket: str, path: str) -> None:
+        self.deleted.append((bucket, path))
+
     async def signed_upload(self, bucket: str, path: str) -> SignedUpload:
         return SignedUpload(
             url=f"https://storage.invalid/{bucket}/{path}?token=fake",

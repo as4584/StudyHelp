@@ -26,6 +26,7 @@ from app.routers import (
     notifications,
     payments,
     recaps,
+    recordings,
     scheduling,
     tasks,
     video,
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
         guardians.router,
         notifications.router,
         scheduling.router,
+        recordings.router,
     ):
         app.include_router(r)
     if get_settings().environment == "demo":
