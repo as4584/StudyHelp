@@ -510,3 +510,46 @@ file = "app/services/notifications.py"
 old = "and int(current.starts_at.timestamp()) == int(ts)"
 new = "and True"
 why = "a reminder for a moved session is never sent at the old time"
+
+# ---------------------------------------------------------------- verified guardian consent
+[[mutant]]
+file = "app/services/policies.py"
+old = "        and profile.guardian_consent_version == VERSIONS[\"student_policy\"]\n"
+new = ""
+why = "guardian approval is for the current student policy version"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    guardian = state == \"verified\"\n"
+new = "    guardian = state != \"none\"\n"
+why = "only verified guardian consent lets a minor book"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "        or not _same_email(p.guardian_email, guardian.email)\n"
+new = ""
+why = "only the guardian signed in with the email on record can approve"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    p.guardian_consent_status = \"verified\" if approve else \"declined\""
+new = "    p.guardian_consent_status = \"verified\""
+why = "declining consent blocks booking"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "                func.lower(func.trim(Profile.guardian_email)) == mail,\n"
+new = ""
+why = "a guardian sees only requests addressed to their own email"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    if consent_state(profile) == \"verified\":\n        return\n    changed"
+new = "    changed"
+why = "the approving guardian cannot be swapped out afterwards"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    if not await _send_request(session, profile, hour):"
+new = "    if False:"
+why = "resend is limited to once an hour"

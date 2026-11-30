@@ -47,6 +47,15 @@ class Profile(Base):
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     guardian_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     guardian_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Set only by the guardian themselves (signed in as guardian_email): pending|verified|declined
+    guardian_consent_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guardian_consent_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guardian_consent_decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    guardian_consent_decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
     # IANA name (e.g. "America/New_York"); null means the browser's own zone is used.
     time_zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = _created()

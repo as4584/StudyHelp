@@ -33,9 +33,11 @@ def _norm(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-async def invite(session: AsyncSession, student: CurrentUser, email: str) -> GuardianLink:
+async def invite(
+    session: AsyncSession, student: CurrentUser, email: str, *, send: bool = True
+) -> GuardianLink:
     """Invite a guardian by email. Idempotent: inviting the same email again returns the live
-    invite or link."""
+    invite or link. `send=False`: the consent request email already covers it."""
     mail = _norm(email)
     if mail == _norm(student.email):
         raise InvalidState("invite your parent or guardian with their own email, not yours")
@@ -77,15 +79,16 @@ async def invite(session: AsyncSession, student: CurrentUser, email: str) -> Gua
         entity_id=link.id,
     )
     # Queued in the same transaction (one email per invite, sent after the response).
-    await notifications.notify_address(
-        session,
-        to_email=mail,
-        kind="guardian_invite",
-        dedupe_key=f"guardian_invite:{link.id}",
-        params=notifications.params(name=student.profile.display_name, email=mail),
-        link_path="/guardian",
-        lang=student.profile.preferred_language,
-    )
+    if send:
+        await notifications.notify_address(
+            session,
+            to_email=mail,
+            kind="guardian_invite",
+            dedupe_key=f"guardian_invite:{link.id}",
+            params=notifications.params(name=student.profile.display_name, email=mail),
+            link_path="/guardian",
+            lang=student.profile.preferred_language,
+        )
     await session.commit()
     return link
 

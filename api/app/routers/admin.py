@@ -33,7 +33,7 @@ from app.schemas.api import (
     TutorOut,
 )
 from app.services import admin as admin_service
-from app.services import reviews
+from app.services import policies, reviews
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 GatewayDep = Annotated[PaymentGateway, Depends(get_gateway)]
@@ -185,19 +185,36 @@ async def policy_acceptances(_: AdminDep, session: SessionDep) -> list[PolicyAcc
     """Every policy acceptance on record, newest first (the admin page exports it as CSV)."""
     rows = (
         await session.execute(
-            select(PolicyAcceptance, Profile.display_name, Profile.role)
+            select(PolicyAcceptance, Profile)
             .join(Profile, Profile.id == PolicyAcceptance.user_id)
             .order_by(PolicyAcceptance.accepted_at.desc())
             .limit(5000)
         )
     ).all()
+
+    def guardian(a: PolicyAcceptance, p: Profile) -> dict[str, object]:
+        """A guardian row is a student's REQUEST; it counts only once that same guardian
+        approved from their own account. A row for a guardian since replaced has no status."""
+        if a.accepted_by != "guardian" or a.email.strip().lower() != (
+            (p.guardian_email or "").strip().lower()
+        ):
+            return {}
+        state = policies.consent_state(p)
+        decided = state in ("verified", "declined")
+        return {
+            "guardian_status": state,
+            "guardian_verified_at": p.guardian_consent_decided_at if decided else None,
+            "guardian_verified_by": p.guardian_consent_decided_by if decided else None,
+        }
+
     return [
         PolicyAcceptanceOut.model_validate(
             {
                 **{c: getattr(a, c) for c in PolicyAcceptanceOut.model_fields if hasattr(a, c)},
-                "account_name": name,
-                "role": role,
+                "account_name": p.display_name,
+                "role": p.role,
+                **guardian(a, p),
             }
         )
-        for a, name, role in rows
+        for a, p in rows
     ]
