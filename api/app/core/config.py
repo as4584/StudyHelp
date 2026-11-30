@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    # Optional: where replies to site emails go (e.g. the business inbox). Empty = no header.
+    smtp_reply_to: str = ""
     # Signs unsubscribe links. Falls back to SUPABASE_SECRET_KEY, then a key derived from the
     # (secret) database URL, so no extra setting is needed to deploy.
     notifications_secret: str = ""

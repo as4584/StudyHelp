@@ -364,6 +364,13 @@ def test_smtp_only_when_fully_configured(monkeypatch: pytest.MonkeyPatch) -> Non
         notifications.OutgoingEmail(to="a@b.c", subject="S", text="plain", html="<p>h</p>"),
     )
     assert msg.is_multipart() and msg["Subject"] == "S"
+    assert msg["Reply-To"] is None
+    replied = build_message(
+        s.smtp_from,
+        notifications.OutgoingEmail(to="a@b.c", subject="S", text="plain", html="<p>h</p>"),
+        "help@example.org",
+    )
+    assert replied["Reply-To"] == "help@example.org"
 
 
 async def test_a_failing_email_never_fails_the_offer(flow: Flow, monkeypatch) -> None:  # type: ignore[no-untyped-def]
