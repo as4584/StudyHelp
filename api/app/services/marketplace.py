@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import CurrentUser
 from app.core.errors import Conflict, Forbidden, InvalidState, NotFound
 from app.models.entities import Bid, Conversation, Dispute, Profile, Task, TutorProfile
-from app.services import notifications, policies, rate_limits
+from app.services import contact_filter, notifications, policies, rate_limits
 from app.services.audit import audit
 from app.services.state import ensure_transition
 
@@ -48,9 +48,20 @@ async def get_visible_task(
         and task.status == "open"
         and task.invited_tutor_id in (None, user.id)
         and await tutor_is_approved(session, user.id)
+        and await _tutor_may_see_open(session, user.id, task)
     ):
         return task
     raise NotFound("task not found")
+
+
+async def _tutor_may_see_open(session: AsyncSession, tutor_id: uuid.UUID, task: Task) -> bool:
+    """Same rules as the open feed: a level the tutor teaches, and never a request from a
+    student under 18 whose guardian has not approved (or a suspended student)."""
+    tp = await session.get(TutorProfile, tutor_id)
+    if tp is None or task.level not in tp.levels:
+        return False
+    student = await session.get(Profile, task.student_id)
+    return student is not None and student.is_active and not policies.awaits_consent(student)
 
 
 async def create_task(
@@ -126,7 +137,10 @@ async def list_tasks(session: AsyncSession, user: CurrentUser, scope: str) -> li
                 or_(Task.invited_tutor_id.is_(None), Task.invited_tutor_id == user.id)
             )
             # Requests from suspended students drop out of the feed.
-            active = select(Profile.id).where(Profile.is_active.is_(True))
+            # ...and so do requests from minors whose guardian has not approved yet.
+            active = select(Profile.id).where(
+                Profile.is_active.is_(True), policies.may_be_tutored()
+            )
             stmt = stmt.where(Task.student_id.in_(active))
         else:
             stmt = stmt.where(Task.hired_tutor_id == user.id)
@@ -151,6 +165,9 @@ async def place_bid(
     tp = await session.get(TutorProfile, tutor.id)
     if tp is None or task.level not in tp.levels:
         raise NotFound("task not found")  # same as the feed: only levels the tutor teaches
+    student = await session.get(Profile, task.student_id)
+    if student is not None and (policies.is_minor(student) or policies.is_minor(tutor.profile)):
+        message = contact_filter.redact(message)
     bid = Bid(task_id=task.id, tutor_id=tutor.id, amount_cents=amount_cents, message=message)
     session.add(bid)
     try:

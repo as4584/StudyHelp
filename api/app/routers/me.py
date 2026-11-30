@@ -38,6 +38,7 @@ async def _invite_consenting_guardian(session: SessionDep, user: CurrentUser) ->
             await guardians.invite(session, user, p.guardian_email, send=False)
         except DomainError:  # e.g. the invite limit: consent itself already succeeded
             await session.rollback()
+            await session.refresh(p)  # rollback expired it; _me reads it next
 
 
 async def _me(session: SessionDep, profile: Profile) -> MeOut:
@@ -56,17 +57,14 @@ async def get_me(user: UserDep, session: SessionDep) -> MeOut:
 
 
 @router.post("/me/onboard", response_model=MeOut, status_code=201)
-async def onboard(
-    body: OnboardIn, claims: ClaimsDep, session: SessionDep, request: Request
-) -> MeOut:
+async def onboard(body: OnboardIn, claims: ClaimsDep, session: SessionDep) -> MeOut:
     """Create the caller's profile, together with their policy acceptance. The id always comes
     from the verified token. A bot check token is required: no profile, no use of the app."""
     import uuid
 
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    await bot_check.verify(
-        body.bot_token, forwarded or (request.client.host if request.client else None)
-    )
+    # No remoteip: behind Vercel/Cloudflare the first X-Forwarded-For entry is whatever the
+    # client typed, and Turnstile works without it.
+    await bot_check.verify(body.bot_token)
 
     profile = Profile(
         id=uuid.UUID(claims.sub),
