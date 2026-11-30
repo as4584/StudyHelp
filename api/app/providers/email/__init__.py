@@ -48,9 +48,11 @@ class FakeEmailProvider:
         self.sent.append(mail)
 
 
-def build_message(sender: str, mail: OutgoingEmail) -> EmailMessage:
+def build_message(sender: str, mail: OutgoingEmail, reply_to: str = "") -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = sender
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg["To"] = mail.to
     msg["Subject"] = mail.subject
     for k, v in mail.headers.items():
@@ -68,7 +70,7 @@ class SmtpEmailProvider:
 
     def _send_sync(self, mail: OutgoingEmail) -> None:
         s = self._s
-        msg = build_message(s.smtp_from, mail)
+        msg = build_message(s.smtp_from, mail, s.smtp_reply_to)
         ctx = ssl.create_default_context()
         try:
             if s.smtp_port == 465:
