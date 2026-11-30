@@ -181,9 +181,15 @@ class StripeGateway:
         return ConnectOnboarding(account_id=account_id, url=str(link.url))
 
     def parse_webhook(self, payload: bytes, signature: str) -> dict[str, Any]:
-        try:
-            evt = stripe.Webhook.construct_event(payload, signature, self._s.stripe_webhook_secret)
-        except (stripe.SignatureVerificationError, ValueError) as exc:
-            raise ValueError("invalid stripe webhook") from exc
-        result: dict[str, Any] = evt.to_dict()
-        return result
+        # Stripe signs platform events and connected-account events (Connect) through two
+        # separate destinations, each with its own secret: STRIPE_WEBHOOK_SECRET may list both,
+        # comma-separated. An event is accepted only if one of them verifies it.
+        secrets = [s.strip() for s in self._s.stripe_webhook_secret.split(",") if s.strip()]
+        for secret in secrets:
+            try:
+                evt = stripe.Webhook.construct_event(payload, signature, secret)
+            except (stripe.SignatureVerificationError, ValueError):
+                continue
+            result: dict[str, Any] = evt.to_dict()
+            return result
+        raise ValueError("invalid stripe webhook")
