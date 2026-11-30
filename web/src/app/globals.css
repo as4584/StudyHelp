@@ -246,6 +246,52 @@ p {
 }
 
 /*
+ * Winter holiday theme (December 1 – January 6). html[data-holiday] is set before first paint by
+ * the boot script in layout.tsx (and kept in sync by <HolidayTheme />); turn it off with
+ * NEXT_PUBLIC_HOLIDAY_THEME=off. The pixel-art room IS the page background. Only readable
+ * surfaces get frost: the header and footer bars and each block of page content. Frost is a light
+ * paper tint at 97% plus blur: status colours like --attention need near-paper backgrounds for 4.5:1. A box-shadow of the same tint
+ * pads the frost without changing layout.
+ */
+html[data-holiday] body {
+  background: #120a12;
+}
+.holiday-scene {
+  /* Fills any letterbox above/below the scene with ceiling and floor tones. */
+  background: linear-gradient(#120a12 50%, #2a170d 50%);
+}
+.holiday-scene canvas {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+html[data-holiday] {
+  --frost: rgb(253 252 250 / 0.97);
+}
+html[data-holiday] header,
+html[data-holiday] footer,
+html[data-holiday] #main > :not([data-holiday-showcase]),
+html[data-holiday] [data-holiday-showcase] > section:first-child > div:first-child,
+html[data-holiday] [data-holiday-showcase] > :not(:first-child) {
+  background: var(--frost);
+  box-shadow: 0 0 0 12px var(--frost);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-radius: var(--radius-sheet);
+}
+html[data-holiday] header,
+html[data-holiday] footer {
+  box-shadow: none;
+}
+/* Phones and tablets: a band of the scene (fireplace and tree) under the header on the home page. */
+@media (max-width: 1023px) {
+  html[data-holiday] [data-holiday-showcase]::before {
+    content: "";
+    display: block;
+    height: 35vh;
+  }
+}
+
+/*
  * Touch screens: every control a thumb has to hit is at least 44x44 CSS px (Apple HIG,
  * WCAG 2.5.5). Only for coarse pointers, so mouse layouts keep their density. Links inside
  * running text keep their size, as WCAG allows. Checked by e2e/touch-targets.spec.ts.

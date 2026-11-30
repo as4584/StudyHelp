@@ -20,7 +20,7 @@ const SESSION = [
 
 export default function Home() {
   return (
-    <div className="pt-6 sm:pt-14">
+    <div className="pt-6 sm:pt-14" data-holiday-showcase>
       <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <div>
           <h1 className="font-serif text-[2.6rem] leading-[1.04] font-medium tracking-[-0.025em] text-ink sm:text-[3.6rem]">
