@@ -153,6 +153,25 @@ TEMPLATES: dict[str, dict[str, tuple[str, str, str]]] = {
             "Ver la invitación",
         ),
     },
+    # Sent to an address: asks the parent to approve a student under 18 from their own account.
+    "guardian_consent_request": {
+        "en": (
+            "{name} needs your approval to book tutoring sessions",
+            "{name} says you are their parent or guardian. Students under 18 can't book "
+            "sessions on StudyHelp until a parent or guardian approves. To approve (or decline), "
+            "sign up or sign in with this email address ({email}). If you don't know {name}, "
+            "you can ignore this email.",
+            "Approve or decline",
+        ),
+        "es": (
+            "{name} necesita tu aprobación para reservar sesiones de tutoría",
+            "{name} dice que eres su madre, padre o tutor legal. Los estudiantes menores de 18 "
+            "años no pueden reservar sesiones en StudyHelp hasta que un adulto responsable lo "
+            "apruebe. Para aprobar (o rechazar), regístrate o inicia sesión con este correo "
+            "({email}). Si no conoces a {name}, puedes ignorar este correo.",
+            "Aprobar o rechazar",
+        ),
+    },
     "session_reminder": {
         "en": (
             "Your session starts in 15 minutes",

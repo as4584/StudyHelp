@@ -119,7 +119,10 @@ class PolicyStatusOut(BaseModel):
     minor: bool = False
     guardian_name: str | None = None
     guardian_email: str | None = None
-    guardian_consent: bool = False
+    guardian_consent: bool = False  # True only once the guardian approved from their own account
+    # none: no guardian named yet; pending: waiting for the guardian to approve.
+    guardian_consent_status: Literal["none", "pending", "verified", "declined"] = "none"
+    guardian_consent_at: datetime | None = None  # when the guardian approved or declined
     ready: bool = False  # tutors may send offers / students may book
 
 
@@ -593,6 +596,10 @@ class PolicyAcceptanceOut(ORM):
     full_name: str
     email: str
     accepted_at: datetime
+    # Parent/guardian rows only: did the guardian confirm it from their own account?
+    guardian_status: Literal["pending", "verified", "declined"] | None = None
+    guardian_verified_at: datetime | None = None
+    guardian_verified_by: uuid.UUID | None = None
 
 
 class AuditOut(ORM):
@@ -657,6 +664,15 @@ class GuardianInviteOut(BaseModel):
     id: uuid.UUID
     student_name: str
     created_at: datetime
+
+
+class GuardianConsentRequestOut(BaseModel):
+    """A student under 18 asking the signed-in guardian (by email) to approve their account."""
+
+    student_id: uuid.UUID
+    student_name: str
+    guardian_name: str
+    status: Literal["pending", "declined"]
 
 
 class GuardianChildOut(BaseModel):

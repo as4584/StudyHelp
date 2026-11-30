@@ -1,14 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
 import { RecapView } from "@/components/recap";
 import { Badge, Button, EmptyState, ErrorText, LoadError, Section, Skeleton, useAction } from "@/components/ui";
+import { POLICIES, policyHref } from "@/content/policies";
 import { api, LEVELS, money, type Schemas } from "@/lib/api";
 
 type Child = Schemas["GuardianChildOut"];
 type Invite = Schemas["GuardianInviteOut"];
+type ConsentRequest = Schemas["GuardianConsentRequestOut"];
 type Session = Schemas["GuardianSessionOut"];
 
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
@@ -17,6 +20,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeri
 export default function GuardianDesk() {
   const { me } = useRequireRole("guardian");
   const [invites, setInvites] = useState<Invite[] | null>(null);
+  const [consents, setConsents] = useState<ConsentRequest[] | null>(null);
   const [children, setChildren] = useState<Child[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { pending, error, run } = useAction();
@@ -24,8 +28,13 @@ export default function GuardianDesk() {
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [i, c] = await Promise.all([api<Invite[]>("/guardian/invites"), api<Child[]>("/guardian/children")]);
+      const [i, c, k] = await Promise.all([
+        api<Invite[]>("/guardian/invites"),
+        api<Child[]>("/guardian/children"),
+        api<ConsentRequest[]>("/guardian/consents"),
+      ]);
       setInvites(i);
+      setConsents(k);
       setChildren(c);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
@@ -52,10 +61,19 @@ export default function GuardianDesk() {
 
       {loadError ? (
         <LoadError error={loadError} onRetry={() => void load()} />
-      ) : invites === null || children === null ? (
+      ) : invites === null || children === null || consents === null ? (
         <Skeleton lines={4} />
       ) : (
         <div className="space-y-10">
+          {consents.length > 0 && (
+            <Section title="Approval needed">
+              <ul className="space-y-3" data-testid="consent-requests">
+                {consents.map((c) => (
+                  <ConsentCard key={c.student_id} request={c} onDone={load} />
+                ))}
+              </ul>
+            </Section>
+          )}
           {invites.length > 0 && (
             <Section title="Invitations">
               <ul className="space-y-3">
@@ -85,7 +103,7 @@ export default function GuardianDesk() {
             </Section>
           )}
 
-          {children.length === 0 && invites.length === 0 ? (
+          {children.length === 0 && invites.length === 0 && consents.length === 0 ? (
             <EmptyState>
               No students linked yet. Ask your student to invite you from their study desk, using this email address.
             </EmptyState>
@@ -95,6 +113,52 @@ export default function GuardianDesk() {
         </div>
       )}
     </div>
+  );
+}
+
+/** A student under 18 asked this parent to approve. Only this signed-in account can. */
+function ConsentCard({ request, onDone }: { request: ConsentRequest; onDone: () => Promise<void> }) {
+  const { pending, error, run } = useAction();
+  const decide = (verb: "approve" | "decline") =>
+    run(async () => {
+      await api(`/guardian/consents/${request.student_id}/${verb}`, { body: {} });
+      await onDone();
+    });
+  return (
+    <li className="rounded-[10px] border border-attention/40 bg-attention-soft/60 p-5" data-testid="consent-card">
+      <p className="text-[15px] text-ink">
+        <span className="font-semibold">{request.student_name}</span> says you are their parent or guardian and wants to
+        book tutoring sessions. Students under 18 need your approval first.
+      </p>
+      <p className="mt-2 text-[14px] text-ink-2">
+        Please read the{" "}
+        <Link
+          href={policyHref("student")}
+          target="_blank"
+          className="font-semibold text-tutor underline underline-offset-4"
+        >
+          {POLICIES.student.shortTitle}
+        </Link>
+        . If you approve, you accept it for them and accept responsibility for payments on their account. If you
+        don&apos;t know this student, choose Decline.
+      </p>
+      {request.status === "declined" && (
+        <p className="mt-2 text-[14px] text-muted">
+          You declined this. You can still approve it if you change your mind.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button loading={pending} onClick={() => decide("approve")}>
+          Approve
+        </Button>
+        {request.status === "pending" && (
+          <Button variant="secondary" loading={pending} onClick={() => decide("decline")}>
+            Decline
+          </Button>
+        )}
+      </div>
+      <ErrorText error={error} />
+    </li>
   );
 }
 

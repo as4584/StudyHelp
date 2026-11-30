@@ -7,12 +7,13 @@ from fastapi import APIRouter
 from app.api.dependencies import GuardianDep, SessionDep, StudentDep
 from app.schemas.api import (
     GuardianChildOut,
+    GuardianConsentRequestOut,
     GuardianInviteIn,
     GuardianInviteOut,
     GuardianLinkOut,
     GuardianSessionOut,
 )
-from app.services import guardians
+from app.services import guardians, policies
 
 router = APIRouter(tags=["guardians"])
 
@@ -48,6 +49,30 @@ async def my_invites(guardian: GuardianDep, session: SessionDep) -> list[Guardia
 @router.post("/guardian/invites/{link_id}/accept", status_code=204)
 async def accept_invite(link_id: uuid.UUID, guardian: GuardianDep, session: SessionDep) -> None:
     await guardians.accept(session, guardian, link_id)
+
+
+@router.get("/guardian/consents", response_model=list[GuardianConsentRequestOut])
+async def consent_requests(
+    guardian: GuardianDep, session: SessionDep
+) -> list[GuardianConsentRequestOut]:
+    """Students under 18 asking this guardian (by their signed-in email) to approve."""
+    return await policies.consent_requests(session, guardian)
+
+
+@router.post("/guardian/consents/{student_id}/approve", status_code=204)
+async def approve_consent(
+    student_id: uuid.UUID, guardian: GuardianDep, session: SessionDep
+) -> None:
+    await policies.decide_consent(session, guardian, student_id, approve=True)
+    await session.commit()
+
+
+@router.post("/guardian/consents/{student_id}/decline", status_code=204)
+async def decline_consent(
+    student_id: uuid.UUID, guardian: GuardianDep, session: SessionDep
+) -> None:
+    await policies.decide_consent(session, guardian, student_id, approve=False)
+    await session.commit()
 
 
 @router.get("/guardian/children", response_model=list[GuardianChildOut])

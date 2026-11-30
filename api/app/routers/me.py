@@ -30,11 +30,12 @@ router = APIRouter(tags=["profile"])
 
 
 async def _invite_consenting_guardian(session: SessionDep, user: CurrentUser) -> None:
-    """A guardian who consented for a minor is invited to follow their sessions (read-only)."""
+    """The guardian named for a minor is also invited to follow their sessions (read-only).
+    No separate email: the consent request already asks them to sign in."""
     p = user.profile
     if p.role == "student" and p.guardian_email and (await policies.status(session, p)).minor:
         try:
-            await guardians.invite(session, user, p.guardian_email)
+            await guardians.invite(session, user, p.guardian_email, send=False)
         except DomainError:  # e.g. the invite limit: consent itself already succeeded
             await session.rollback()
 
@@ -97,10 +98,19 @@ async def accept_policy(body: PolicyAcceptIn, user: UserDep, session: SessionDep
 
 @router.post("/me/policy/guardian", response_model=MeOut)
 async def guardian_consent(body: GuardianConsentIn, user: UserDep, session: SessionDep) -> MeOut:
-    """A parent/guardian's consent for a student under 18, given after sign-up."""
+    """A student under 18 names their parent/guardian after sign-up. This only asks: consent
+    counts once the guardian approves it from their own account (POST /guardian/consents/...)."""
     await policies.guardian_consent(session, user.profile, user.email, body)
     await session.commit()
     await _invite_consenting_guardian(session, user)
+    return await _me(session, user.profile)
+
+
+@router.post("/me/policy/guardian/resend", response_model=MeOut)
+async def resend_guardian_request(user: UserDep, session: SessionDep) -> MeOut:
+    """Email the parent/guardian again asking them to approve (at most once an hour)."""
+    await policies.resend_request(session, user.profile)
+    await session.commit()
     return await _me(session, user.profile)
 
 

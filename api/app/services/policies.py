@@ -3,19 +3,29 @@
 Tutors sign the Tutor Policy and Independent Contractor Agreement (typed full legal name) and
 cannot send offers until that signature is on record. Students accept the Student and Parent
 Policy; a student under 18 also needs a parent/guardian's consent before booking a session.
+That consent counts only once the guardian approves it themselves, signed in to their own account
+with the email the student gave (sign-in emails are confirmed, so this proves they own it). What
+the student types is only a request: until the guardian approves, the student cannot book.
 Gates check the CURRENT policy version, so publishing a new version asks everyone to accept again.
 """
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Forbidden, InvalidState
-from app.models.entities import PolicyAcceptance, Profile
-from app.schemas.api import GuardianConsentIn, PolicyAcceptIn, PolicyStatusOut
+from app.api.dependencies import CurrentUser
+from app.core.errors import Forbidden, InvalidState, NotFound
+from app.models.entities import GuardianLink, PolicyAcceptance, Profile
+from app.schemas.api import (
+    GuardianConsentIn,
+    GuardianConsentRequestOut,
+    PolicyAcceptIn,
+    PolicyStatusOut,
+)
+from app.services import notifications
 from app.services.audit import audit
 
 # Bump a version whenever its policy text changes (web/src/content/policies.ts shows the text).
@@ -50,6 +60,50 @@ def _set_guardian(profile: Profile, email: str | None, name: str, mail: str) -> 
     profile.guardian_name, profile.guardian_email = name, mail
 
 
+def consent_state(profile: Profile) -> str:
+    """none | pending | verified | declined. Only the guardian's own approval of the CURRENT
+    student policy is "verified"; consent recorded before verification existed is "pending"."""
+    if (
+        profile.guardian_consent_status == "verified"
+        and profile.guardian_consent_version == VERSIONS["student_policy"]
+    ):
+        return "verified"
+    if profile.guardian_consent_status == "declined":
+        return "declined"
+    return "pending" if profile.guardian_email else "none"
+
+
+async def _send_request(session: AsyncSession, profile: Profile, key: str) -> bool:
+    """Email the guardian asking them to sign in and approve. One per `key`."""
+    mail = (profile.guardian_email or "").strip().lower()
+    return await notifications.notify_address(
+        session,
+        to_email=mail,
+        kind="guardian_consent_request",
+        dedupe_key=f"guardian_consent:{profile.id}:{mail}:{key}",
+        params=notifications.params(name=profile.display_name, email=mail),
+        link_path="/guardian",
+        lang=profile.preferred_language,
+    )
+
+
+async def _request_guardian(
+    session: AsyncSession, profile: Profile, email: str | None, name: str, mail: str
+) -> None:
+    """The student names their guardian: a PENDING request, never consent. Once the guardian
+    has approved, their details are fixed."""
+    if consent_state(profile) == "verified":
+        return
+    changed = not _same_email(mail, profile.guardian_email)
+    _set_guardian(profile, email, name, mail)
+    if changed or profile.guardian_consent_status != "pending":
+        profile.guardian_consent_status = "pending"
+        profile.guardian_consent_version = None
+        profile.guardian_consent_decided_at = None
+        profile.guardian_consent_decided_by = None
+    await _send_request(session, profile, "first")
+
+
 async def _accepted_by(session: AsyncSession, user_id: uuid.UUID, policy: str) -> dict[str, str]:
     """Who accepted the current version of `policy` for this user: {"user"|"guardian": name}."""
     rows = await session.execute(
@@ -70,7 +124,8 @@ async def status(session: AsyncSession, profile: Profile) -> PolicyStatusOut:
     dob = profile.date_of_birth
     minor = dob is not None and age_on(dob, _today()) < ADULT_AGE
     accepted = "user" in by and (profile.role == "tutor" or dob is not None)
-    guardian = "guardian" in by
+    state = consent_state(profile) if profile.role == "student" else "none"
+    guardian = state == "verified"
     return PolicyStatusOut(
         policy=policy,
         title=title,
@@ -82,6 +137,8 @@ async def status(session: AsyncSession, profile: Profile) -> PolicyStatusOut:
         guardian_name=profile.guardian_name,
         guardian_email=profile.guardian_email,
         guardian_consent=guardian,
+        guardian_consent_status=state,
+        guardian_consent_at=profile.guardian_consent_decided_at if state != "pending" else None,
         ready=accepted and (not minor or guardian),
     )
 
@@ -107,18 +164,17 @@ async def accept(
             raise InvalidState(f"students must be {MIN_STUDENT_AGE} or older to use StudyHelp")
         profile.date_of_birth = dob
         if age_on(dob, today) < ADULT_AGE:
-            consented = "guardian" in await _accepted_by(session, profile.id, policy)
-            if consented:  # the guardian on record stays the one who consented
+            verified = consent_state(profile) == "verified"
+            if verified:  # the guardian who approved stays the guardian on record
                 name, mail = profile.guardian_name, profile.guardian_email
             else:
                 name = body.guardian_name or profile.guardian_name
                 mail = body.guardian_email or profile.guardian_email
             if not name or not mail:
                 raise InvalidState("students under 18 need a parent or guardian's name and email")
-            if not consented:
-                _set_guardian(profile, email, name, mail)
-                if body.guardian_consent:
-                    rows.append(("guardian", name, mail))
+            # What the student typed is kept as evidence of the request; it is not consent.
+            rows.append(("guardian", name, mail))
+            await _request_guardian(session, profile, email, name, mail)
     for by, name, mail in rows:
         await session.execute(
             insert(PolicyAcceptance)
@@ -145,8 +201,9 @@ async def accept(
 async def guardian_consent(
     session: AsyncSession, profile: Profile, email: str | None, body: GuardianConsentIn
 ) -> None:
-    """Record a parent/guardian's consent for a student under 18 who already accepted the policy.
-    Once consent is on record the guardian's details are fixed; repeating it changes nothing."""
+    """A student under 18 who already accepted the policy names their parent/guardian. This only
+    records a PENDING request and emails the guardian, who approves it from their own account.
+    Once the guardian has approved, their details are fixed; repeating it changes nothing."""
     s = await status(session, profile)
     if profile.role != "student" or not s.accepted:
         raise InvalidState("accept the Student and Parent Policy first")
@@ -154,7 +211,7 @@ async def guardian_consent(
         raise InvalidState("parent or guardian consent is only needed for students under 18")
     if s.guardian_consent:
         return
-    _set_guardian(profile, email, body.guardian_name, body.guardian_email)
+    await _request_guardian(session, profile, email, body.guardian_name, body.guardian_email)
     policy = POLICIES["student"][0]
     await session.execute(
         insert(PolicyAcceptance)
@@ -178,6 +235,88 @@ async def guardian_consent(
     )
 
 
+async def resend_request(session: AsyncSession, profile: Profile) -> None:
+    """Email the guardian again (at most once an hour)."""
+    if profile.role != "student" or consent_state(profile) != "pending":
+        raise InvalidState("there is no request waiting for your parent or guardian")
+    hour = datetime.now(UTC).strftime("%Y%m%d%H")
+    if not await _send_request(session, profile, hour):
+        raise InvalidState("we already emailed them in the last hour; please try again later")
+
+
+# ---- the guardian's side: approve or decline from their own signed-in account
+
+
+async def consent_requests(
+    session: AsyncSession, guardian: CurrentUser
+) -> list[GuardianConsentRequestOut]:
+    """Requests addressed to the signed-in guardian's (confirmed) email."""
+    mail = (guardian.email or "").strip().lower()
+    if not mail:
+        return []
+    rows = (
+        await session.execute(
+            select(Profile)
+            .where(
+                Profile.role == "student",
+                Profile.is_active,
+                func.lower(func.trim(Profile.guardian_email)) == mail,
+            )
+            .order_by(Profile.created_at)
+        )
+    ).scalars()
+    return [
+        GuardianConsentRequestOut(
+            student_id=p.id,
+            student_name=p.display_name,
+            guardian_name=p.guardian_name or "",
+            status=state,
+        )
+        for p in rows
+        if (state := consent_state(p)) in ("pending", "declined")
+    ]
+
+
+async def decide_consent(
+    session: AsyncSession, guardian: CurrentUser, student_id: uuid.UUID, approve: bool
+) -> None:
+    """The guardian approves (or declines / withdraws) consent. Only a signed-in user whose
+    email equals the guardian email on record may; anyone else gets 404 (no oracle)."""
+    p = await session.get(Profile, student_id, with_for_update=True)
+    if (
+        p is None
+        or p.role != "student"
+        or not p.is_active
+        or not _same_email(p.guardian_email, guardian.email)
+        or consent_state(p) == "none"
+    ):
+        raise NotFound("consent request not found")
+    if approve and consent_state(p) == "verified":
+        return
+    p.guardian_consent_status = "verified" if approve else "declined"
+    p.guardian_consent_version = VERSIONS["student_policy"] if approve else None
+    p.guardian_consent_decided_at = datetime.now(UTC)
+    p.guardian_consent_decided_by = guardian.id
+    if approve:  # approving also lets them follow the student's sessions (read-only)
+        await session.execute(
+            update(GuardianLink)
+            .where(
+                GuardianLink.student_id == p.id,
+                GuardianLink.status == "pending",
+                func.lower(GuardianLink.guardian_email) == (guardian.email or "").strip().lower(),
+            )
+            .values(status="active", guardian_id=guardian.id, accepted_at=func.now())
+        )
+    audit(
+        session,
+        actor=guardian.id,
+        action="guardian.consent_approved" if approve else "guardian.consent_declined",
+        entity_type="profile",
+        entity_id=p.id,
+        metadata={"version": VERSIONS["student_policy"]},
+    )
+
+
 async def require_tutor_signed(session: AsyncSession, tutor_id: uuid.UUID) -> None:
     if "user" not in await _accepted_by(session, tutor_id, "tutor_agreement"):
         raise Forbidden("sign the Tutor Policy and Contractor Agreement before sending offers")
@@ -192,4 +331,6 @@ async def require_can_book(session: AsyncSession, student: Profile) -> None:
     if not s.accepted:
         raise Forbidden("accept the Student and Parent Policy before booking a session")
     if not s.ready:
-        raise Forbidden("a parent or guardian must give consent before booking a session")
+        raise Forbidden(
+            "a parent or guardian must approve from their own account before booking a session"
+        )

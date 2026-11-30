@@ -916,6 +916,40 @@
         "title": "GuardianConsentIn",
         "type": "object"
       },
+      "GuardianConsentRequestOut": {
+        "description": "A student under 18 asking the signed-in guardian (by email) to approve their account.",
+        "properties": {
+          "guardian_name": {
+            "title": "Guardian Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "student_name": {
+            "title": "Student Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "student_name",
+          "guardian_name",
+          "status"
+        ],
+        "title": "GuardianConsentRequestOut",
+        "type": "object"
+      },
       "GuardianInviteIn": {
         "properties": {
           "email": {
@@ -1512,6 +1546,46 @@
             "title": "Full Name",
             "type": "string"
           },
+          "guardian_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "verified",
+                  "declined"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Status"
+          },
+          "guardian_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Verified At"
+          },
+          "guardian_verified_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Verified By"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1584,6 +1658,29 @@
             "default": false,
             "title": "Guardian Consent",
             "type": "boolean"
+          },
+          "guardian_consent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Consent At"
+          },
+          "guardian_consent_status": {
+            "default": "none",
+            "enum": [
+              "none",
+              "pending",
+              "verified",
+              "declined"
+            ],
+            "title": "Guardian Consent Status",
+            "type": "string"
           },
           "guardian_email": {
             "anyOf": [
@@ -4306,6 +4403,119 @@
         ]
       }
     },
+    "/guardian/consents": {
+      "get": {
+        "description": "Students under 18 asking this guardian (by their signed-in email) to approve.",
+        "operationId": "consent_requests_guardian_consents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianConsentRequestOut"
+                  },
+                  "title": "Response Consent Requests Guardian Consents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consent Requests",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/guardian/consents/{student_id}/approve": {
+      "post": {
+        "operationId": "approve_consent_guardian_consents__student_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Consent",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
+    "/guardian/consents/{student_id}/decline": {
+      "post": {
+        "operationId": "decline_consent_guardian_consents__student_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Consent",
+        "tags": [
+          "guardians"
+        ]
+      }
+    },
     "/guardian/invites": {
       "get": {
         "operationId": "my_invites_guardian_invites_get",
@@ -4820,7 +5030,7 @@
     },
     "/me/policy/guardian": {
       "post": {
-        "description": "A parent/guardian's consent for a student under 18, given after sign-up.",
+        "description": "A student under 18 names their parent/guardian after sign-up. This only asks: consent\ncounts once the guardian approves it from their own account (POST /guardian/consents/...).",
         "operationId": "guardian_consent_me_policy_guardian_post",
         "requestBody": {
           "content": {
@@ -4860,6 +5070,33 @@
           }
         ],
         "summary": "Guardian Consent",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/me/policy/guardian/resend": {
+      "post": {
+        "description": "Email the parent/guardian again asking them to approve (at most once an hour).",
+        "operationId": "resend_guardian_request_me_policy_guardian_resend_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resend Guardian Request",
         "tags": [
           "profile"
         ]

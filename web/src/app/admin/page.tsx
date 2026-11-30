@@ -396,6 +396,12 @@ function ApplicantDocuments({ tutorId }: { tutorId: string }) {
   );
 }
 
+const GUARDIAN_STATUS: Record<string, string> = {
+  pending: "Waiting for the guardian to approve",
+  verified: "Approved by the guardian from their own account",
+  declined: "Declined by the guardian",
+};
+
 const POLICY_NAMES: Record<string, string> = {
   tutor_agreement: "Tutor Policy and Contractor Agreement",
   student_policy: "Student and Parent Policy",
@@ -418,7 +424,19 @@ function PolicyAcceptances() {
   }, []);
 
   const download = () => {
-    const head = ["Accepted at (UTC)", "Full name", "Email", "Policy", "Version", "Accepted by", "Account", "Role"];
+    const head = [
+      "Accepted at (UTC)",
+      "Full name",
+      "Email",
+      "Policy",
+      "Version",
+      "Accepted by",
+      "Account",
+      "Role",
+      "Guardian approval",
+      "Guardian decided at (UTC)",
+      "Guardian account id",
+    ];
     const lines = (rows ?? []).map((r) =>
       [
         r.accepted_at,
@@ -429,6 +447,9 @@ function PolicyAcceptances() {
         r.accepted_by === "guardian" ? "Parent/guardian" : "Account holder",
         r.account_name,
         r.role,
+        r.guardian_status ?? "",
+        r.guardian_verified_at ?? "",
+        r.guardian_verified_by ?? "",
       ]
         .map(csvCell)
         .join(","),
@@ -477,6 +498,11 @@ function PolicyAcceptances() {
                       <td className="py-2 pr-4 text-ink-2">{POLICY_NAMES[r.policy] ?? r.policy}</td>
                       <td className="py-2 pr-4 text-ink-2">
                         {r.accepted_by === "guardian" ? `Parent/guardian of ${r.account_name}` : "Account holder"}
+                        {r.guardian_status && (
+                          <span className="block text-[13px] text-muted" data-testid="guardian-status">
+                            {GUARDIAN_STATUS[r.guardian_status]}
+                          </span>
+                        )}
                       </td>
                       <td className="tnum py-2 text-[13px] whitespace-nowrap text-muted">
                         {new Date(r.accepted_at).toLocaleString([], {

@@ -429,6 +429,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardian/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent Requests
+         * @description Students under 18 asking this guardian (by their signed-in email) to approve.
+         */
+        get: operations["consent_requests_guardian_consents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian/consents/{student_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Consent */
+        post: operations["approve_consent_guardian_consents__student_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardian/consents/{student_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline Consent */
+        post: operations["decline_consent_guardian_consents__student_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guardian/invites": {
         parameters: {
             query?: never;
@@ -625,9 +679,30 @@ export interface paths {
         put?: never;
         /**
          * Guardian Consent
-         * @description A parent/guardian's consent for a student under 18, given after sign-up.
+         * @description A student under 18 names their parent/guardian after sign-up. This only asks: consent
+         *     counts once the guardian approves it from their own account (POST /guardian/consents/...).
          */
         post: operations["guardian_consent_me_policy_guardian_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/policy/guardian/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Guardian Request
+         * @description Email the parent/guardian again asking them to approve (at most once an hour).
+         */
+        post: operations["resend_guardian_request_me_policy_guardian_resend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1768,6 +1843,26 @@ export interface components {
             /** Guardian Name */
             guardian_name: string;
         };
+        /**
+         * GuardianConsentRequestOut
+         * @description A student under 18 asking the signed-in guardian (by email) to approve their account.
+         */
+        GuardianConsentRequestOut: {
+            /** Guardian Name */
+            guardian_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "declined";
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Student Name */
+            student_name: string;
+        };
         /** GuardianInviteIn */
         GuardianInviteIn: {
             /** Email */
@@ -2020,6 +2115,12 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+            /** Guardian Status */
+            guardian_status?: ("pending" | "verified" | "declined") | null;
+            /** Guardian Verified At */
+            guardian_verified_at?: string | null;
+            /** Guardian Verified By */
+            guardian_verified_by?: string | null;
             /**
              * Id
              * Format: uuid
@@ -2053,6 +2154,14 @@ export interface components {
              * @default false
              */
             guardian_consent: boolean;
+            /** Guardian Consent At */
+            guardian_consent_at?: string | null;
+            /**
+             * Guardian Consent Status
+             * @default none
+             * @enum {string}
+             */
+            guardian_consent_status: "none" | "pending" | "verified" | "declined";
             /** Guardian Email */
             guardian_email?: string | null;
             /** Guardian Name */
@@ -3381,6 +3490,84 @@ export interface operations {
             };
         };
     };
+    consent_requests_guardian_consents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianConsentRequestOut"][];
+                };
+            };
+        };
+    };
+    approve_consent_guardian_consents__student_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_consent_guardian_consents__student_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_invites_guardian_invites_get: {
         parameters: {
             query?: never;
@@ -3786,6 +3973,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_guardian_request_me_policy_guardian_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
                 };
             };
         };

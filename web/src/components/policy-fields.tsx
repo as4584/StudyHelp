@@ -12,7 +12,6 @@ export type PolicyValues = {
   dob: string;
   guardianName: string;
   guardianEmail: string;
-  guardianConsent: boolean;
   rules: boolean[]; // the policy's acknowledgment checklist, in order
 };
 
@@ -22,7 +21,6 @@ export const EMPTY_POLICY: PolicyValues = {
   dob: "",
   guardianName: "",
   guardianEmail: "",
-  guardianConsent: false,
   rules: [],
 };
 
@@ -73,7 +71,7 @@ export function policyBody(role: "student" | "tutor", v: PolicyValues): Schemas[
     date_of_birth: role === "student" ? v.dob : null,
     guardian_name: minor ? v.guardianName.trim() : null,
     guardian_email: minor ? v.guardianEmail.trim() : null,
-    guardian_consent: minor && v.guardianConsent,
+    guardian_consent: false, // only the guardian can consent, from their own account
     rules: POLICIES[role].rules.map((_, i) => !!v.rules[i]),
   };
 }
@@ -140,7 +138,8 @@ export function PolicyFields({
         <fieldset className="space-y-4 rounded-[8px] border border-rule bg-sunken/40 p-4">
           <legend className="px-1 text-[14px] font-semibold text-ink">Parent or guardian</legend>
           <p className="text-[13px] leading-snug text-muted">
-            Students under 18 need a parent or guardian&apos;s consent before booking a session.
+            Students under 18 need a parent or guardian to approve before booking a session. We&apos;ll email them. They
+            sign in with that email address and approve it themselves.
           </p>
           <Field label="Parent or guardian's full name">
             <input
@@ -161,19 +160,6 @@ export function PolicyFields({
               onChange={(e) => set({ guardianEmail: e.target.value })}
             />
           </Field>
-          <label className="flex items-start gap-3 text-[14px] leading-snug text-ink-2">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-[18px] shrink-0 accent-[#0f766e]"
-              checked={value.guardianConsent}
-              onChange={(e) => set({ guardianConsent: e.target.checked })}
-            />
-            <span>
-              I am this student&apos;s parent or guardian. I have read the {link}, accept it on their behalf and accept
-              responsibility for payments on the account.{" "}
-              <span className="text-muted">(Can be done later, but sessions can&apos;t be booked until it is.)</span>
-            </span>
-          </label>
         </fieldset>
       )}
       <fieldset className="space-y-2.5">

@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app.services.policies import RULE_COUNTS, VERSIONS
-from tests.conftest import BOT_TOKEN, Flow, UserFactory, make_token
+from tests.conftest import BOT_TOKEN, Flow, User, UserFactory, make_token
 
 TUTOR_RULES = [True] * RULE_COUNTS["tutor_agreement"]
 STUDENT_RULES = [True] * RULE_COUNTS["student_policy"]
@@ -16,6 +16,17 @@ STUDENT_RULES = [True] * RULE_COUNTS["student_policy"]
 def _years_ago(n: int) -> str:
     t = date.today()
     return t.replace(year=t.year - n).isoformat()
+
+
+async def _guardian(make_user: UserFactory, email: str = "lani@example.com") -> User:
+    """A guardian account signed in (confirmed email) as `email`."""
+    g = await make_user("guardian")
+    return User(g.id, "guardian", make_token(str(g.id), email=email))
+
+
+async def _decide(client: httpx.AsyncClient, g: User, student: User, verb: str) -> int:
+    r = await client.post(f"/guardian/consents/{student.id}/{verb}", headers=g.h)
+    return r.status_code
 
 
 async def _new_login(db: asyncpg.Connection) -> dict[str, str]:
@@ -129,30 +140,156 @@ async def test_minor_cannot_book_until_guardian_consents(
     r = await client.post("/me/policy", headers=student.h, json=minor)
     assert r.status_code == 409 and "parent or guardian" in r.text
 
+    # The student ticking "consent" for a guardian they typed in is only a request.
     guardian = {"guardian_name": "Lani Moana", "guardian_email": "lani@example.com"}
-    r = await client.post("/me/policy", headers=student.h, json={**minor, **guardian})
+    r = await client.post(
+        "/me/policy", headers=student.h, json={**minor, **guardian, "guardian_consent": True}
+    )
     assert r.status_code == 200, r.text
     p = r.json()["policy"]
     assert p["accepted"] and p["minor"] and not p["guardian_consent"] and not p["ready"]
+    assert p["guardian_consent_status"] == "pending"
 
     await flow.to("bid")  # a minor may still post and receive offers...
     r = await client.post(
         f"/tasks/{flow.task_id}/hire", headers=student.h, json={"bid_id": flow.bid_id}
     )
-    assert r.status_code == 403 and "guardian" in r.text  # ...but not book
-
-    r = await client.post(
-        "/me/policy", headers=student.h, json={**minor, **guardian, "guardian_consent": True}
-    )
-    assert r.json()["policy"]["ready"]
-    await flow.hire()
+    assert r.status_code == 403 and "guardian" in r.text  # ...but not book while pending
 
     admin = await make_user("admin")
     rows = (await client.get("/admin/policy-acceptances", headers=admin.h)).json()
     mine = {x["accepted_by"]: x for x in rows if x["user_id"] == str(student.id)}
-    assert mine["user"]["full_name"] == "Kai Moana"
+    assert mine["user"]["full_name"] == "Kai Moana" and mine["user"]["guardian_status"] is None
     assert mine["guardian"]["full_name"] == "Lani Moana"
     assert mine["guardian"]["email"] == "lani@example.com"
+    assert mine["guardian"]["guardian_status"] == "pending"
+    assert mine["guardian"]["guardian_verified_at"] is None
+
+    # Nobody but the guardian, signed in with the email on record, can approve.
+    stranger = await _guardian(make_user, "someone@example.com")
+    assert await _decide(client, stranger, student, "approve") == 404
+    assert await _decide(client, student, student, "approve") == 403  # not a guardian account
+    assert await _decide(client, tutor, student, "approve") == 403
+    assert (await client.get("/guardian/consents", headers=stranger.h)).json() == []
+    assert not (await client.get("/me", headers=student.h)).json()["policy"]["ready"]
+
+    lani = await _guardian(make_user, "  LANI@Example.com ")
+    reqs = (await client.get("/guardian/consents", headers=lani.h)).json()
+    assert [(x["student_id"], x["status"]) for x in reqs] == [(str(student.id), "pending")]
+    assert await _decide(client, lani, student, "approve") == 204
+    assert await _decide(client, lani, student, "approve") == 204  # idempotent
+    p = (await client.get("/me", headers=student.h)).json()["policy"]
+    assert p["ready"] and p["guardian_consent"] and p["guardian_consent_status"] == "verified"
+    assert p["guardian_consent_at"]
+    assert (await client.get("/guardian/consents", headers=lani.h)).json() == []
+    await flow.hire()
+
+    rows = (await client.get("/admin/policy-acceptances", headers=admin.h)).json()
+    g = next(x for x in rows if x["user_id"] == str(student.id) and x["accepted_by"] == "guardian")
+    assert g["guardian_status"] == "verified" and g["guardian_verified_by"] == str(lani.id)
+    assert g["guardian_verified_at"]
+    # Approving also links the guardian to follow the student's sessions.
+    links = (await client.get("/me/guardians", headers=student.h)).json()
+    assert [(x["guardian_email"], x["status"]) for x in links] == [("lani@example.com", "active")]
+
+
+async def test_guardian_decline_blocks_booking(
+    client: httpx.AsyncClient, make_user: UserFactory
+) -> None:
+    student = await make_user("student", policy=False)
+    flow = Flow(client, student, await make_user("tutor"))
+    body = {
+        "agree": True,
+        "full_name": "Kai Moana",
+        "date_of_birth": _years_ago(15),
+        "rules": STUDENT_RULES,
+        "guardian_name": "Lani Moana",
+        "guardian_email": "lani@example.com",
+    }
+    assert (await client.post("/me/policy", headers=student.h, json=body)).status_code == 200
+    lani = await _guardian(make_user)
+    assert await _decide(client, lani, student, "decline") == 204
+    p = (await client.get("/me", headers=student.h)).json()["policy"]
+    assert not p["ready"] and p["guardian_consent_status"] == "declined"
+    await flow.to("bid")
+    r = await client.post(
+        f"/tasks/{flow.task_id}/hire", headers=student.h, json={"bid_id": flow.bid_id}
+    )
+    assert r.status_code == 403 and "guardian" in r.text
+    r = await client.post("/me/policy/guardian/resend", headers=student.h)
+    assert r.status_code == 409  # nothing pending to resend
+    reqs = (await client.get("/guardian/consents", headers=lani.h)).json()
+    assert [x["status"] for x in reqs] == ["declined"]
+
+    # The guardian can change their mind, and can withdraw consent later.
+    assert await _decide(client, lani, student, "approve") == 204
+    assert (await client.get("/me", headers=student.h)).json()["policy"]["ready"]
+    assert await _decide(client, lani, student, "decline") == 204
+    p = (await client.get("/me", headers=student.h)).json()["policy"]
+    assert not p["ready"] and p["guardian_consent_status"] == "declined"
+
+
+async def test_consent_from_before_verification_must_be_reverified(
+    client: httpx.AsyncClient, db: asyncpg.Connection, make_user: UserFactory
+) -> None:
+    """Rows that already had (self-attested) guardian consent are legacy-unverified."""
+    student = await make_user("student")
+    await db.execute(
+        "update profiles set date_of_birth = $2, guardian_name = 'Lani Moana',"
+        " guardian_email = 'lani@example.com' where id = $1",
+        student.id,
+        date.fromisoformat(_years_ago(15)),
+    )
+    await db.execute(
+        "insert into policy_acceptances(user_id, policy, policy_version, accepted_by,"
+        " full_name, email) values ($1, 'student_policy', $2, 'guardian', 'Lani Moana',"
+        " 'lani@example.com')",
+        student.id,
+        VERSIONS["student_policy"],
+    )
+    p = (await client.get("/me", headers=student.h)).json()["policy"]
+    assert not p["ready"] and p["guardian_consent_status"] == "pending"
+    lani = await _guardian(make_user)
+    assert await _decide(client, lani, student, "approve") == 204
+    assert (await client.get("/me", headers=student.h)).json()["policy"]["ready"]
+
+    # Approval is for one policy version: a new version needs the guardian again.
+    await db.execute(
+        "update profiles set guardian_consent_version = 'old' where id = $1", student.id
+    )
+    p = (await client.get("/me", headers=student.h)).json()["policy"]
+    assert not p["ready"] and p["guardian_consent_status"] == "pending"
+
+
+async def test_guardian_is_emailed_and_resend_is_limited(
+    client: httpx.AsyncClient, db: asyncpg.Connection, make_user: UserFactory
+) -> None:
+    student = await make_user("student", policy=False)
+    body = {
+        "agree": True,
+        "full_name": "Kai Moana",
+        "date_of_birth": _years_ago(15),
+        "rules": STUDENT_RULES,
+        "guardian_name": "Lani Moana",
+        "guardian_email": "Lani@Example.com",
+    }
+    assert (await client.post("/me/policy", headers=student.h, json=body)).status_code == 200
+
+    async def queued() -> list[str]:
+        rows = await db.fetch(
+            "select to_email from notification_outbox where kind = 'guardian_consent_request'"
+            " and dedupe_key like $1",
+            f"guardian_consent:{student.id}:%",
+        )
+        return [r["to_email"] for r in rows]
+
+    assert await queued() == ["lani@example.com"]
+    r = await client.post("/me/policy/guardian/resend", headers=student.h)
+    assert r.status_code == 200, r.text
+    assert len(await queued()) == 2
+    r = await client.post("/me/policy/guardian/resend", headers=student.h)
+    assert r.status_code == 409 and "last hour" in r.text
+    assert len(await queued()) == 2
 
 
 async def test_adult_student_books_without_guardian(flow: Flow, make_user: UserFactory) -> None:
@@ -223,7 +360,7 @@ async def test_students_must_be_13_or_older(
     r = await client.post("/me/policy", headers=s.h, json={**body, "date_of_birth": _years_ago(12)})
     assert r.status_code == 409 and "13 or older" in r.text
     r = await client.post("/me/policy", headers=s.h, json={**body, "date_of_birth": _years_ago(13)})
-    assert r.status_code == 200 and r.json()["policy"]["ready"]
+    assert r.status_code == 200 and r.json()["policy"]["accepted"]
 
 
 async def test_every_rule_must_be_checked(
@@ -302,10 +439,17 @@ async def test_guardian_consent_later_needs_only_the_guardian(
     assert (await client.post("/me/policy", headers=s.h, json=minor)).status_code == 200
     r = await client.post("/me/policy/guardian", headers=s.h, json={**consent, "consent": False})
     assert r.status_code == 422
+    # Before the guardian approves, the student may correct who their guardian is.
+    typo = {**consent, "guardian_email": "lanni@example.com"}
+    r = await client.post("/me/policy/guardian", headers=s.h, json=typo)
+    p = r.json()["policy"]
+    assert p["guardian_email"] == "lanni@example.com" and not p["ready"]
     r = await client.post("/me/policy/guardian", headers=s.h, json=consent)
-    assert r.status_code == 200 and r.json()["policy"]["ready"]
+    p = r.json()["policy"]
+    assert r.status_code == 200 and not p["ready"] and p["guardian_consent_status"] == "pending"
+    assert await _decide(client, await _guardian(make_user), s, "approve") == 204
 
-    # Once consent is on record, the guardian can't be swapped for someone else.
+    # Once the guardian has approved, they can't be swapped for someone else.
     swap = {"guardian_name": "Some One", "guardian_email": "someone@example.com"}
     r = await client.post("/me/policy/guardian", headers=s.h, json={**consent, **swap})
     p = r.json()["policy"]
@@ -313,6 +457,7 @@ async def test_guardian_consent_later_needs_only_the_guardian(
     r = await client.post("/me/policy", headers=s.h, json={**minor, **swap})
     p = r.json()["policy"]
     assert p["guardian_name"] == "Lani Moana" and p["guardian_email"] == "lani@example.com"
+    assert p["ready"] and p["guardian_consent_status"] == "verified"  # re-accepting keeps it
 
     adult = {**minor, "date_of_birth": _years_ago(20)}
     assert (await client.post("/me/policy", headers=other.h, json=adult)).status_code == 200
