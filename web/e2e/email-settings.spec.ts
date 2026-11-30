@@ -12,7 +12,8 @@ async function noSideScroll(page: Page) {
 test("a student turns offer emails off and back on", async ({ browser, page: initial }) => {
   const student = await login(browser, "student@demo.gsht", initial.viewportSize());
   // Reached from the account controls on every page.
-  await student.getByRole("link", { name: "Email settings" }).first().click();
+  await student.getByRole("link", { name: "Settings", exact: true }).first().click();
+  await student.getByRole("link", { name: "Email settings" }).click();
   await student.waitForURL(/\/settings\/notifications$/);
   await expect(student.getByRole("heading", { name: "Email settings" })).toBeVisible();
   await noSideScroll(student);

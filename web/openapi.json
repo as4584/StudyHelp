@@ -4609,6 +4609,24 @@
       }
     },
     "/me": {
+      "delete": {
+        "description": "Delete the caller's account. Needs a fresh sign-in; refused while a session or a held\npayment is in progress, and for the last admin. Ledgers and audit logs are kept.",
+        "operationId": "delete_me_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Me",
+        "tags": [
+          "profile"
+        ]
+      },
       "get": {
         "operationId": "get_me_me_get",
         "responses": {
@@ -4746,6 +4764,31 @@
         "summary": "Put Availability",
         "tags": [
           "scheduling"
+        ]
+      }
+    },
+    "/me/export": {
+      "get": {
+        "description": "Everything StudyHelp holds about the caller, as a JSON download. Only their own records,\nand only the parts of shared records (chats) that they wrote themselves.",
+        "operationId": "export_me_me_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Me",
+        "tags": [
+          "profile"
         ]
       }
     },
