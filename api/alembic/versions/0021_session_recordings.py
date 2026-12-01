@@ -5,14 +5,14 @@ Internal tables: only FastAPI reads and writes them; browser roles get no grants
 The bucket is created private where the Supabase storage schema exists (no-op elsewhere).
 
 Revision ID: 0021_session_recordings
-Revises: 0018_verified_guardian_consent
+Revises: 0020_payout_safety
 Create Date: 2026-11-30
 """
 
 from alembic import op
 
 revision = "0021_session_recordings"
-down_revision = "0018_verified_guardian_consent"
+down_revision = "0020_payout_safety"
 branch_labels = None
 depends_on = None
 

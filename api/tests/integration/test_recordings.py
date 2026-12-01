@@ -17,7 +17,7 @@ from app.core.config import get_settings
 from app.providers.storage import FakeStorage, get_storage
 from app.providers.video import FAKE_API_KEY, FAKE_API_SECRET, FakeVideoProvider, get_video_provider
 from app.services import recordings
-from tests.conftest import Flow, User, UserFactory, make_token
+from tests.conftest import Flow, User, UserFactory
 
 RECORDING_ENV = {
     "RECORDING_ENABLED": "true",
@@ -246,11 +246,9 @@ async def test_reconcile_polls_only_stale_recordings(flow: Flow, recording_on: N
 
 # ------------------------------------------------------------------ access control
 async def link(flow: Flow, make_user: UserFactory, accept: bool) -> User:
-    g = await make_user("guardian")
-    g = User(g.id, "guardian", make_token(str(g.id), email="parent@example.com"))
-    r = await flow.client.post(
-        "/me/guardians", headers=flow.student.h, json={"email": "parent@example.com"}
-    )
+    email = f"parent-{uuid.uuid4().hex[:8]}@example.com"  # one inbox per guardian (cooldown)
+    g = await make_user("guardian", email=email)
+    r = await flow.client.post("/me/guardians", headers=flow.student.h, json={"email": email})
     assert r.status_code == 201, r.text
     if accept:
         r = await flow.client.post(f"/guardian/invites/{r.json()['id']}/accept", headers=g.h)

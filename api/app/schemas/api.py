@@ -408,9 +408,11 @@ class TransferOut(ORM):
 
 
 class ReleaseOut(BaseModel):
-    # queued: the tutor's payout account isn't ready; the transfer happens once it is.
+    # queued: the transfer to the tutor is made later, after the chargeback hold (and once
+    # their payout account is ready). Always true since payouts are held.
     queued: bool
     transfer: TransferOut | None = None
+    payout_after: datetime | None = None
 
 
 class TaskPaymentState(BaseModel):
@@ -572,6 +574,10 @@ class TaskDraftOut(BaseModel):
 
 class AdminUserOut(ProfileOut):
     created_at: datetime
+    # Admin-only fields: never on a non-admin response.
+    email: str | None = None
+    # None = unknown (Supabase Auth could not be asked).
+    email_confirmed: bool | None = None
     # Photos stay out of the admin list (unused there, and up to ~500 x 30 KB per load).
     avatar_url: str | None = Field(default=None, exclude=True)
 
@@ -730,6 +736,7 @@ NotificationKind = Literal[
     "dispute_opened",
     "dispute_resolved",
     "session_reminder",
+    "chargeback",
 ]
 
 

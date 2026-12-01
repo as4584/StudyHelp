@@ -340,8 +340,8 @@ why = "recap drafts are capped per tutor per day"
 
 [[mutant]]
 file = "app/services/guardians.py"
-old = "        or _norm(link.guardian_email) != _norm(guardian.email)\n"
-new = ""
+old = " or _norm(link.guardian_email) != mail:"
+new = ":"
 why = "only the invited email can accept"
 
 [[mutant]]
@@ -526,7 +526,7 @@ why = "only verified guardian consent lets a minor book"
 
 [[mutant]]
 file = "app/services/policies.py"
-old = "        or not _same_email(p.guardian_email, guardian.email)\n"
+old = "        or not _same_email(p.guardian_email, mail)\n"
 new = ""
 why = "only the guardian signed in with the email on record can approve"
 
@@ -680,3 +680,387 @@ file = "app/core/config.py"
 old = "            and self.video_enabled\n"
 new = ""
 why = "recording needs video on"
+
+# ---------------------------------------------------------------- account settings (export/delete)
+[[mutant]]
+file = "app/services/account.py"
+old = "select(Message).where(Message.sender_id == uid)"
+new = "select(Message)"
+why = "export carries only messages the caller sent"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "select(Task).where(Task.student_id == uid)"
+new = "select(Task)"
+why = "export carries only the caller's own tasks"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "return bool(stamps) and now - max(stamps) <= REAUTH_SECONDS"
+new = "return True"
+why = "deleting needs a fresh sign-in"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    return bool(stamps) and now - max(stamps) <= REAUTH_SECONDS"
+new = "    return bool(stamps) and now - max(stamps) < REAUTH_SECONDS"
+why = "re-auth window boundary is inclusive"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "        if others is None:"
+new = "        if False:"
+why = "the last active admin cannot delete themselves"
+
+[[mutant]]
+file = "app/services/account.py"
+old = ".where(Profile.role == \"admin\", Profile.is_active, Profile.id != uid)"
+new = ".where(Profile.role == \"admin\", Profile.id != uid)"
+why = "only active admins count as another admin"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    if busy is not None:"
+new = "    if False:"
+why = "deletion refused while a session is in progress"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "or_(Task.student_id == uid, Task.hired_tutor_id == uid),\n            Task.status.in_(BUSY_TASK),"
+new = "Task.student_id == uid,\n            Task.status.in_(BUSY_TASK),"
+why = "a hired tutor cannot delete mid-session either"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    if held is not None:"
+new = "    if False:"
+why = "deletion refused while a payment is held"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    profile.is_active = False\n"
+new = ""
+why = "a deleted account can no longer use the API"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    await delete_auth_user(uid)  # fails -> nothing above is committed\n    await session.commit()"
+new = "    await session.commit()\n    await delete_auth_user(uid)"
+why = "a failed sign-in delete leaves the account untouched"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "            await storage.delete(bucket, paths)"
+new = "            pass"
+why = "the user's uploaded files are removed from storage"
+
+# ---------------------------------------------------------------- Security hardening
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    mail = await notifications.confirmed_email(session, guardian.id)\n    p = await session.get("
+new = "    mail = (guardian.email or \"\").strip().lower()\n    p = await session.get("
+why = "consent needs a confirmed email, not a token claim"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "    mail = await notifications.confirmed_email(session, guardian.id)\n    link = await session.get("
+new = "    mail = _norm(guardian.email)\n    link = await session.get("
+why = "invite acceptance needs a confirmed email, not a token claim"
+
+[[mutant]]
+file = "alembic/versions/0019_security_hardening.py"
+old = "where id = uid and email_confirmed_at is not null"
+new = "where id = uid"
+why = "an unconfirmed address is no proof of ownership"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "if total >= GUARDIAN_MAIL_LIFETIME or today"
+new = "if today"
+why = "lifetime cap on guardian emails"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = " or today >= GUARDIAN_MAIL_PER_DAY:"
+new = ":"
+why = "daily cap on guardian emails"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "    if recent:\n        raise TooMany"
+new = "    if False:\n        raise TooMany"
+why = "per-recipient cooldown"
+
+[[mutant]]
+file = "app/services/notifications.py"
+old = "        NotificationOutbox.dedupe_key.in_(invites)\n"
+new = "        NotificationOutbox.id == None\n"
+why = "invite emails (incl. revoked links) count toward the cap"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "        quota_student=profile.id,\n"
+new = ""
+why = "consent requests are capped"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "    if len(every) >= MAX_TOTAL_LINKS:"
+new = "    if False:"
+why = "revoked links count toward the invite total"
+
+[[mutant]]
+file = "app/services/guardians.py"
+old = "        await notifications.check_guardian_mail(session, student.id, mail)"
+new = "        pass"
+why = "invites are capped"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        and await _tutor_may_see_open(session, user.id, task)\n"
+new = ""
+why = "open task by id follows the feed's rules"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    return student is not None and student.is_active and not policies.awaits_consent(student)"
+new = "    return student is not None and student.is_active"
+why = "no tutor sees a minor's request before guardian consent"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "    if tp is None or task.level not in tp.levels:\n        return False"
+new = "    if tp is None:\n        return False"
+why = "open task by id only at levels the tutor teaches"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "Profile.is_active.is_(True), policies.may_be_tutored()"
+new = "Profile.is_active.is_(True)"
+why = "minors awaiting consent leave the feed"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "        Profile.date_of_birth <= adult_cutoff(),"
+new = "        Profile.date_of_birth >= adult_cutoff(),"
+why = "adults' requests stay in the feed"
+
+[[mutant]]
+file = "app/services/marketplace.py"
+old = "        message = contact_filter.redact(message)"
+new = "        pass"
+why = "contact info removed from bids involving a minor"
+
+[[mutant]]
+file = "app/services/chat.py"
+old = "        body = contact_filter.redact(body)"
+new = "        pass"
+why = "contact info removed from chat involving a minor"
+
+[[mutant]]
+file = "app/services/chat.py"
+old = "    if policies.is_minor(user.profile) or policies.is_minor(other):"
+new = "    if True:"
+why = "adults' chat is not redacted"
+
+[[mutant]]
+file = "alembic/versions/0012_reviews_badges.py"
+old = "        \" using (hidden_at is null)\"\n    )"
+new = "        \" using (true)\"\n    )"
+why = "hidden reviews are invisible through RLS"
+
+[[mutant]]
+file = "alembic/versions/0019_security_hardening.py"
+old = "set allowed_mime_types = array['image/jpeg',"
+new = "set allowed_mime_types = array['image/*',"
+why = "task files: raster images only (no SVG)"
+
+[[mutant]]
+file = "app/routers/me.py"
+old = "    await bot_check.verify(body.bot_token)"
+new = "    await bot_check.verify(body.bot_token, \"6.6.6.6\")"
+why = "no client-supplied IP to Turnstile"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "    if profile.age_check_failed_at is not None:\n        raise Forbidden(UNDER_13)"
+new = "    if False:\n        raise Forbidden(UNDER_13)"
+why = "a failed under-13 check is remembered"
+
+[[mutant]]
+file = "app/services/policies.py"
+old = "            profile.age_check_failed_at = datetime.now(UTC)\n"
+new = ""
+why = "a failed under-13 check is recorded"
+
+[[mutant]]
+file = "app/routers/whiteboard.py"
+old = "    body.scene = safe_scene(body.scene)\n"
+new = ""
+why = "whiteboard drops embeds and links"
+
+[[mutant]]
+file = "app/routers/whiteboard.py"
+old = "if k != \"link\""
+new = "if True"
+why = "whiteboard drops element links"
+
+# ---------------------------------------------------------------- Chargeback protection
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "PAYOUT_HOLD = timedelta(days=7)"
+new = "PAYOUT_HOLD = timedelta(days=0)"
+why = "payouts wait 7 days"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Payment.payout_after <= now,\n"
+new = ""
+why = "payments are not paid out before the hold ends"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Tip.payout_after <= now,\n"
+new = ""
+why = "tips are not paid out before the hold ends"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Tip.task_id.not_in(_frozen_tasks()),\n"
+new = ""
+why = "a dispute freezes the whole task"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                ~select(Transfer.id).where(Transfer.payment_id == Payment.id).exists(),\n"
+new = ""
+why = "a payment is transferred at most once"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "            transfer.status = \"reversed\""
+new = "            pass"
+why = "a dispute reverses the transfer"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "        target.disputed_at = None"
+new = "        pass"
+why = "a won dispute lifts the freeze"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "    won = outcome in (\"won\", \"warning_closed\")"
+new = "    won = True"
+why = "a lost dispute keeps the freeze"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "    \"charge.dispute.created\": _on_dispute_created,\n"
+new = ""
+why = "dispute webhook is handled"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "        except ProviderError as exc:"
+new = "        except ZeroDivisionError as exc:"
+why = "a failed reversal never fails the webhook"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "            kind=\"chargeback\","
+new = "            kind=\"dispute_opened\","
+why = "admins are alerted to chargebacks"
+
+[[mutant]]
+file = "app/routers/notifications.py"
+old = "    paid = await payments.pay_out_due(session, gateway)\n"
+new = "    paid = {\"payouts\": 0}\n"
+why = "the cron makes the payouts"
+
+# ---------------------------------------------------------------- admin user management
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if profile.is_active and await _active_admins(session) <= 1:"
+new = "    if profile.is_active and await _active_admins(session) < 1:"
+why = "the last active admin can't be removed"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = 'select(func.count()).where(Profile.role == "admin", Profile.is_active.is_(True))'
+new = 'select(func.count()).where(Profile.role == "admin")'
+why = "suspended admins don't count toward the last-admin guard"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if email and email.strip().lower().endswith(DEMO_DOMAIN):"
+new = "    if email and email.endswith(DEMO_DOMAIN):"
+why = "demo accounts can't be changed (any case)"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if (sent or 0) >= EMAILS_PER_HOUR:"
+new = "    if (sent or 0) > EMAILS_PER_HOUR:"
+why = "account-help emails are rate limited per user"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "            AuditLog.entity_id == str(user_id),"
+new = ""
+why = "the email rate limit is per target user"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "        if open_work or pending:"
+new = "        if open_work:"
+why = "tutors with pending payouts can't become admins"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "where(Transfer.tutor_id == user_id, Transfer.status == \"pending\")"
+new = "where(Transfer.tutor_id == user_id, Transfer.status == \"never\")"
+why = "pending transfers block promotion"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "        if active:"
+new = "        if False:"
+why = "students with active requests can't become admins"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if not profile.is_active:\n        raise InvalidState"
+new = "    if False:\n        raise InvalidState"
+why = "suspended users can't be promoted"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if r.status_code >= 400:"
+new = "    if r.status_code >= 600:"
+why = "a refused email is reported, not logged as sent"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = '''        params = {"redirect_to": f"{s.web_base_url.rstrip('/')}/reset-password"}'''
+new = "        params = {}"
+why = "reset links land on our reset page"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "Profile.display_name.ilike(like),"
+new = "Profile.display_name.like(like),"
+why = "search is case-insensitive"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "func.public.user_email(Profile.id).ilike(like),"
+new = "Profile.display_name.ilike(like),"
+why = "search matches email"
+
+[[mutant]]
+file = "app/routers/admin.py"
+old = "    return out.model_copy(update={\"email\": row.email, \"email_confirmed\": row.email_confirmed})"
+new = "    return out.model_copy(update={\"email\": row.email})"
+why = "confirmed status reaches the admin list"

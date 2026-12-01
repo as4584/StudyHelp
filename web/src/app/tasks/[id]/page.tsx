@@ -430,13 +430,10 @@ function StudentActions({
           disabled={a.pending}
           onClick={() =>
             a.run(async () => {
-              const r = await api<{ queued: boolean }>(`/tasks/${task.id}/release`, { body: {} });
+              await api(`/tasks/${task.id}/release`, { body: {} });
               await reload();
-              toast(
-                r.queued
-                  ? "Released — your tutor receives it as soon as their payout setup is finished"
-                  : "Payment released to your tutor",
-              );
+              // The transfer itself follows a 7-day hold (chargeback protection).
+              toast("Payment released — your tutor receives it after a 7-day hold");
             })
           }
         >

@@ -11,8 +11,9 @@ Gates check the CURRENT policy version, so publishing a new version asks everyon
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +39,7 @@ VERSIONS = {"tutor_agreement": "draft-2026-11-30", "student_policy": "draft-2026
 RULE_COUNTS = {"tutor_agreement": 5, "student_policy": 4}
 ADULT_AGE = 18
 MIN_STUDENT_AGE = 13  # Student and Parent Policy 1.4
+UNDER_13 = f"students must be {MIN_STUDENT_AGE} or older to use StudyHelp"
 
 
 def age_on(dob: date, today: date) -> int:
@@ -48,6 +50,37 @@ def _today() -> date:
     """The latest calendar date anywhere on Earth (UTC+14). Someone whose birthday has already
     begun where they live is never told they are a year younger than they are."""
     return (datetime.now(UTC) + timedelta(hours=14)).date()
+
+
+def adult_cutoff(today: date | None = None) -> date:
+    """Anyone born AFTER this date is under 18 today."""
+    today = today or _today()
+    try:
+        return today.replace(year=today.year - ADULT_AGE)
+    except ValueError:  # 29 February
+        return today.replace(year=today.year - ADULT_AGE, day=28)
+
+
+def is_minor(profile: Profile) -> bool:
+    dob = profile.date_of_birth
+    return dob is not None and age_on(dob, _today()) < ADULT_AGE
+
+
+def awaits_consent(profile: Profile) -> bool:
+    """A student under 18 whose guardian has not (yet) verifiably approved."""
+    return profile.role == "student" and is_minor(profile) and consent_state(profile) != "verified"
+
+
+def may_be_tutored() -> Any:
+    """SQL condition on Profile: not a student awaiting guardian consent (see awaits_consent)."""
+    return or_(
+        Profile.date_of_birth.is_(None),
+        Profile.date_of_birth <= adult_cutoff(),
+        and_(
+            Profile.guardian_consent_status == "verified",
+            Profile.guardian_consent_version == VERSIONS["student_policy"],
+        ),
+    )
 
 
 def _same_email(a: str | None, b: str | None) -> bool:
@@ -84,6 +117,7 @@ async def _send_request(session: AsyncSession, profile: Profile, key: str) -> bo
         params=notifications.params(name=profile.display_name, email=mail),
         link_path="/guardian",
         lang=profile.preferred_language,
+        quota_student=profile.id,
     )
 
 
@@ -149,6 +183,8 @@ async def accept(
     """Record acceptance of the caller's policy (and guardian consent, if given). Idempotent."""
     if profile.role not in POLICIES:
         raise InvalidState("this account has no sign-up policy to accept")
+    if profile.age_check_failed_at is not None:
+        raise Forbidden(UNDER_13)
     policy, _ = POLICIES[profile.role]
     if len(body.rules) != RULE_COUNTS[policy] or not all(body.rules):
         raise InvalidState("check each rule to show you understand it")
@@ -161,7 +197,10 @@ async def accept(
         if dob > today or age_on(dob, today) > 120:
             raise InvalidState("enter a real date of birth")
         if age_on(dob, today) < MIN_STUDENT_AGE:
-            raise InvalidState(f"students must be {MIN_STUDENT_AGE} or older to use StudyHelp")
+            # Remembered, so typing an older date next time doesn't get around it.
+            profile.age_check_failed_at = datetime.now(UTC)
+            await session.commit()
+            raise InvalidState(UNDER_13)
         profile.date_of_birth = dob
         if age_on(dob, today) < ADULT_AGE:
             verified = consent_state(profile) == "verified"
@@ -251,7 +290,7 @@ async def consent_requests(
     session: AsyncSession, guardian: CurrentUser
 ) -> list[GuardianConsentRequestOut]:
     """Requests addressed to the signed-in guardian's (confirmed) email."""
-    mail = (guardian.email or "").strip().lower()
+    mail = await notifications.confirmed_email(session, guardian.id)
     if not mail:
         return []
     rows = (
@@ -281,13 +320,14 @@ async def decide_consent(
     session: AsyncSession, guardian: CurrentUser, student_id: uuid.UUID, approve: bool
 ) -> None:
     """The guardian approves (or declines / withdraws) consent. Only a signed-in user whose
-    email equals the guardian email on record may; anyone else gets 404 (no oracle)."""
+    email equals the guardian email on record, and is CONFIRMED, may; anyone else gets 404."""
+    mail = await notifications.confirmed_email(session, guardian.id)
     p = await session.get(Profile, student_id, with_for_update=True)
     if (
         p is None
         or p.role != "student"
         or not p.is_active
-        or not _same_email(p.guardian_email, guardian.email)
+        or not _same_email(p.guardian_email, mail)
         or consent_state(p) == "none"
     ):
         raise NotFound("consent request not found")
@@ -303,7 +343,7 @@ async def decide_consent(
             .where(
                 GuardianLink.student_id == p.id,
                 GuardianLink.status == "pending",
-                func.lower(GuardianLink.guardian_email) == (guardian.email or "").strip().lower(),
+                func.lower(GuardianLink.guardian_email) == mail,
             )
             .values(status="active", guardian_id=guardian.id, accepted_at=func.now())
         )

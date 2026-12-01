@@ -330,7 +330,7 @@ async def purge_expired(storage: StorageProvider, now: datetime | None = None) -
         )
         for rec in rows:
             try:
-                await storage.delete(s.recording_s3_bucket, rec.storage_path)
+                await storage.delete(s.recording_s3_bucket, [rec.storage_path])
             except ProviderError as exc:
                 event(
                     log, "recording.delete_failed", logging.WARNING, id=str(rec.id), error=str(exc)

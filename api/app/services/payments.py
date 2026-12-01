@@ -11,6 +11,12 @@ Safety properties (each backed by a DB constraint AND a test):
 - a payment/tip is transferred at most once (unique partial indexes on transfers)
 - every gateway call carries an idempotency key derived from our own row id
 - every financial change appends to payment_events (append-only, trigger-enforced)
+
+Chargeback protection: a released payment (and a tip) is transferred by the cron no earlier
+than PAYOUT_HOLD after release, so a card dispute in that window is paid from money we still
+hold. A dispute (`charge.dispute.created`) reverses a transfer already made, freezes every
+further payout for that task and alerts the admins; `charge.dispute.closed` lifts the freeze
+if the dispute was won.
 """
 
 import logging
@@ -18,14 +24,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, union, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser
 from app.core.config import get_settings
-from app.core.errors import Conflict, Forbidden, InvalidState, NotFound
+from app.core.errors import Conflict, Forbidden, InvalidState, NotFound, ProviderError
 from app.models.entities import (
     Dispute,
     Payment,
@@ -49,6 +55,8 @@ from app.services.state import ensure_transition
 log = logging.getLogger("payments")
 
 PREMIUM_STATUSES = ("active", "trialing")
+# Card disputes mostly arrive within days of the charge; we hold the tutor's share this long.
+PAYOUT_HOLD = timedelta(days=7)
 
 
 def _ledger(
@@ -180,52 +188,18 @@ async def _held_payment(session: AsyncSession, task: Task) -> Payment:
     return payment
 
 
-async def _transfer_payment(
-    session: AsyncSession, gateway: PaymentGateway, task: Task, actor: uuid.UUID | None
-) -> Transfer | None:
-    """Pay the tutor their net share. If their payout account isn't ready yet the payment stays
-    held and is transferred automatically when it is (see _on_account_updated); returns None."""
+async def _release_payment(session: AsyncSession, task: Task, actor: uuid.UUID | None) -> Payment:
+    """Mark the held payment released. The money moves later: the cron transfers it once the
+    chargeback hold has passed (and the tutor's payout account is ready)."""
     payment = await _held_payment(session, task)
-    destination = await _tutor_payout_account(session, payment.tutor_id)
-    if destination is None:
-        _ledger(
-            session, "payment.release_queued", payment=payment, amount_cents=payment.tutor_net_cents
-        )
-        audit(
-            session,
-            actor=actor,
-            action="payment.release_queued",
-            entity_type="payment",
-            entity_id=payment.id,
-        )
-        return None
-    transfer = Transfer(
-        payment_id=payment.id,
-        tutor_id=payment.tutor_id,
-        amount_cents=payment.tutor_net_cents,
-        idempotency_key=f"release:{payment.id}",
-    )
-    session.add(transfer)
-    try:
-        await session.flush()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise Conflict("this payment has already been released") from exc
-    transfer.provider_transfer_id = await gateway.create_transfer(
-        amount_cents=transfer.amount_cents,
-        destination_account=destination,
-        source_charge=payment.charge_id,
-        transfer_group=f"task_{task.id}",
-        idempotency_key=transfer.idempotency_key,
-    )
-    transfer.status = "created"
     payment.status = "released"
+    payment.payout_after = datetime.now(UTC) + PAYOUT_HOLD
     _ledger(
         session,
         "payment.released",
         payment=payment,
         amount_cents=payment.tutor_net_cents,
-        transfer_id=transfer.provider_transfer_id,
+        payout_after=payment.payout_after.isoformat(),
         platform_fee_cents=payment.platform_fee_cents,
     )
     audit(
@@ -236,12 +210,42 @@ async def _transfer_payment(
         entity_id=payment.id,
         metadata={"tutor_net_cents": payment.tutor_net_cents},
     )
+    return payment
+
+
+async def _transfer_payment(
+    session: AsyncSession, gateway: PaymentGateway, payment: Payment, destination: str
+) -> Transfer:
+    """Pay the tutor their net share of a released payment (cron only)."""
+    transfer = Transfer(
+        payment_id=payment.id,
+        tutor_id=payment.tutor_id,
+        amount_cents=payment.tutor_net_cents,
+        idempotency_key=f"release:{payment.id}",
+    )
+    session.add(transfer)
+    await session.flush()
+    transfer.provider_transfer_id = await gateway.create_transfer(
+        amount_cents=transfer.amount_cents,
+        destination_account=destination,
+        source_charge=payment.charge_id,
+        transfer_group=f"task_{payment.task_id}",
+        idempotency_key=transfer.idempotency_key,
+    )
+    transfer.status = "created"
+    _ledger(
+        session,
+        "payment.transferred",
+        payment=payment,
+        amount_cents=payment.tutor_net_cents,
+        transfer_id=transfer.provider_transfer_id,
+    )
     return transfer
 
 
 async def release_payment(
     session: AsyncSession, gateway: PaymentGateway, student: CurrentUser, task_id: uuid.UUID
-) -> Transfer | None:
+) -> Payment:
     task = await get_visible_task(session, student, task_id, for_update=True)
     if task.student_id != student.id:
         raise NotFound("task not found")
@@ -253,21 +257,21 @@ async def release_payment(
         raise InvalidState(
             "this tutor's account is on hold, so the payment stays held until an admin reviews it"
         )
-    transfer = await _transfer_payment(session, gateway, task, student.id)
+    payment = await _release_payment(session, task, student.id)
     ensure_transition(task.status, "completed")
     task.status = "completed"
     await session.commit()
-    return transfer
+    return payment
 
 
 async def admin_release(
     session: AsyncSession, gateway: PaymentGateway, admin: CurrentUser, task: Task
-) -> Transfer | None:
+) -> Payment:
     """Called by dispute resolution (task row already locked by caller)."""
-    transfer = await _transfer_payment(session, gateway, task, admin.id)
+    payment = await _release_payment(session, task, admin.id)
     ensure_transition(task.status, "completed")
     task.status = "completed"
-    return transfer
+    return payment
 
 
 async def admin_refund(
@@ -383,12 +387,10 @@ async def start_tip_checkout(
     return checkout.url
 
 
-async def _transfer_tip(session: AsyncSession, gateway: PaymentGateway, tip: Tip) -> None:
+async def _transfer_tip(
+    session: AsyncSession, gateway: PaymentGateway, tip: Tip, destination: str
+) -> None:
     """Tips go 100% to the tutor; Stripe processing fees are absorbed by the platform."""
-    tp = await session.get(TutorProfile, tip.tutor_id)
-    if tp is None or not tp.stripe_account_id or not tp.payouts_enabled:
-        event(log, "tip.transfer_deferred", tip_id=str(tip.id))
-        return
     transfer = Transfer(
         tip_id=tip.id,
         tutor_id=tip.tutor_id,
@@ -399,7 +401,7 @@ async def _transfer_tip(session: AsyncSession, gateway: PaymentGateway, tip: Tip
     await session.flush()
     transfer.provider_transfer_id = await gateway.create_transfer(
         amount_cents=tip.amount_cents,
-        destination_account=tp.stripe_account_id,
+        destination_account=destination,
         source_charge=tip.charge_id,
         transfer_group=f"tip_{tip.id}",
         idempotency_key=transfer.idempotency_key,
@@ -518,10 +520,16 @@ async def _on_checkout_completed(
         pi = obj.get("payment_intent")
         tip.charge_id = await gateway.resolve_charge(pi) if pi else None
         tip.status = "paid"
+        # Tips are only possible after completion, so this is >= completion + PAYOUT_HOLD.
+        tip.payout_after = datetime.now(UTC) + PAYOUT_HOLD
         _ledger(
-            session, "tip.paid", tip=tip, amount_cents=tip.amount_cents, provider_event_id=event_id
+            session,
+            "tip.paid",
+            tip=tip,
+            amount_cents=tip.amount_cents,
+            provider_event_id=event_id,
+            payout_after=tip.payout_after.isoformat(),
         )
-        await _transfer_tip(session, gateway, tip)
     elif kind == "subscription":
         user_id = uuid.UUID(meta["user_id"])
         await session.execute(
@@ -653,28 +661,257 @@ async def _on_account_updated(
 async def _pay_out_queued(
     session: AsyncSession, gateway: PaymentGateway, tutor_id: uuid.UUID
 ) -> None:
-    """Releases and tips that arrived before the tutor's payout account was ready."""
-    tasks = (
+    """Payouts whose hold has passed but that waited for the tutor's payout account."""
+    await _pay_out_due(session, gateway, tutor_id=tutor_id)
+
+
+def _frozen_tasks() -> Any:
+    """Tasks with a chargeback on the session payment or on a tip: nothing more is paid out."""
+    return union(
+        select(Payment.task_id).where(Payment.disputed_at.is_not(None)),
+        select(Tip.task_id).where(Tip.disputed_at.is_not(None)),
+    )
+
+
+async def _pay_out_due(
+    session: AsyncSession,
+    gateway: PaymentGateway,
+    *,
+    tutor_id: uuid.UUID | None = None,
+    limit: int = 100,
+) -> int:
+    """Transfer released payments and paid tips whose hold has passed, to tutors whose account
+    is active and payout-ready, for tasks with no chargeback. Returns how many were sent."""
+    now = datetime.now(UTC)
+    ready = (
+        select(TutorProfile.user_id, TutorProfile.stripe_account_id)
+        .join(Profile, Profile.id == TutorProfile.user_id)
+        .where(
+            TutorProfile.payouts_enabled.is_(True),
+            TutorProfile.stripe_account_id.is_not(None),
+            Profile.is_active.is_(True),
+        )
+    )
+    if tutor_id is not None:
+        ready = ready.where(TutorProfile.user_id == tutor_id)
+    accounts: dict[uuid.UUID, str] = {
+        uid: str(acct) for uid, acct in (await session.execute(ready)).all()
+    }
+    if not accounts:
+        return 0
+    sent = 0
+    due_payments = (
         await session.execute(
-            select(Task)
-            .join(Payment, Payment.task_id == Task.id)
+            select(Payment)
             .where(
-                Payment.tutor_id == tutor_id,
-                Payment.status == "held",
-                Task.status == "completed",
+                Payment.status == "released",
+                Payment.payout_after <= now,
+                Payment.tutor_id.in_(accounts.keys()),
+                Payment.task_id.not_in(_frozen_tasks()),
+                ~select(Transfer.id).where(Transfer.payment_id == Payment.id).exists(),
             )
-            .with_for_update(of=Task)
+            .order_by(Payment.payout_after)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
         )
     ).scalars()
-    for task in list(tasks):
-        await _transfer_payment(session, gateway, task, None)
-    tips = (
+    for payment in list(due_payments):
+        await _transfer_payment(session, gateway, payment, accounts[payment.tutor_id])
+        sent += 1
+    due_tips = (
         await session.execute(
-            select(Tip).where(Tip.tutor_id == tutor_id, Tip.status == "paid").with_for_update()
+            select(Tip)
+            .where(
+                Tip.status == "paid",
+                Tip.payout_after <= now,
+                Tip.disputed_at.is_(None),
+                Tip.tutor_id.in_(accounts.keys()),
+                Tip.task_id.not_in(_frozen_tasks()),
+            )
+            .order_by(Tip.payout_after)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
         )
     ).scalars()
-    for tip in list(tips):
-        await _transfer_tip(session, gateway, tip)
+    for tip in list(due_tips):
+        await _transfer_tip(session, gateway, tip, accounts[tip.tutor_id])
+        sent += 1
+    return sent
+
+
+async def pay_out_due(session: AsyncSession, gateway: PaymentGateway) -> dict[str, int]:
+    """Cron step: send every payout whose chargeback hold has passed."""
+    sent = await _pay_out_due(session, gateway)
+    await session.commit()
+    return {"payouts": sent}
+
+
+# --------------------------------------------------------------------------- chargebacks
+
+
+async def _disputed_charge(
+    session: AsyncSession, charge_id: str | None
+) -> tuple[Payment | None, Tip | None]:
+    if not charge_id:
+        return None, None
+    payment = (
+        await session.execute(
+            select(Payment).where(Payment.charge_id == charge_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if payment is not None:
+        return payment, None
+    tip = (
+        await session.execute(select(Tip).where(Tip.charge_id == charge_id).with_for_update())
+    ).scalar_one_or_none()
+    return None, tip
+
+
+async def _alert_admins(
+    session: AsyncSession, *, key: str, task_id: uuid.UUID, amount_cents: int | None
+) -> None:
+    task = await session.get(Task, task_id)
+    admins = (
+        await session.execute(
+            select(Profile.id).where(Profile.role == "admin", Profile.is_active.is_(True))
+        )
+    ).scalars()
+    for admin_id in list(admins):
+        await notifications.notify(
+            session,
+            user_id=admin_id,
+            kind="chargeback",
+            dedupe_key=f"{key}:{admin_id}",
+            params=notifications.params(
+                name="A cardholder",
+                title=task.title if task else "a session",
+                amount=notifications.money(amount_cents or 0),
+            ),
+            link_path="/admin",
+        )
+
+
+async def _on_dispute_created(
+    session: AsyncSession, gateway: PaymentGateway, obj: dict[str, Any], event_id: str
+) -> None:
+    payment, tip = await _disputed_charge(session, obj.get("charge"))
+    if payment is None and tip is None:
+        event(log, "webhook.dispute_unmatched", logging.WARNING, dispute_id=obj.get("id"))
+        return
+    dispute_id = str(obj.get("id"))
+    what = "payment" if payment is not None else "tip"
+    now = datetime.now(UTC)
+    if payment is not None:
+        payment.disputed_at = now
+        task_id, owner = payment.task_id, Transfer.payment_id == payment.id
+        target_id = payment.id
+    else:
+        assert tip is not None
+        tip.disputed_at = now
+        task_id, owner = tip.task_id, Transfer.tip_id == tip.id
+        target_id = tip.id
+    _ledger(
+        session,
+        f"{what}.disputed",
+        payment=payment,
+        tip=tip,
+        amount_cents=obj.get("amount"),
+        provider_event_id=event_id,
+        dispute_id=dispute_id,
+        reason=obj.get("reason"),
+    )
+    transfer = (
+        await session.execute(
+            select(Transfer).where(owner, Transfer.status == "created").with_for_update()
+        )
+    ).scalar_one_or_none()
+    reversal = "none"
+    if transfer is not None and transfer.provider_transfer_id:
+        try:
+            reversal_id = await gateway.reverse_transfer(
+                transfer_id=transfer.provider_transfer_id,
+                idempotency_key=f"dispute-reversal:{transfer.id}",
+            )
+        except ProviderError as exc:
+            # E.g. the tutor's balance is already paid out: an admin follows up by hand.
+            reversal = "failed"
+            _ledger(
+                session,
+                "transfer.reversal_failed",
+                payment=payment,
+                tip=tip,
+                amount_cents=transfer.amount_cents,
+                provider_event_id=event_id,
+                transfer_id=transfer.provider_transfer_id,
+                error=str(exc)[:200],
+            )
+        else:
+            reversal = "reversed"
+            transfer.status = "reversed"
+            _ledger(
+                session,
+                "transfer.reversed",
+                payment=payment,
+                tip=tip,
+                amount_cents=transfer.amount_cents,
+                provider_event_id=event_id,
+                transfer_id=transfer.provider_transfer_id,
+                reversal_id=reversal_id,
+            )
+    audit(
+        session,
+        actor=None,
+        action=f"{what}.disputed",
+        entity_type=what,
+        entity_id=target_id,
+        metadata={"dispute_id": dispute_id, "reversal": reversal},
+    )
+    await _alert_admins(
+        session,
+        key=f"chargeback:{dispute_id}:opened",
+        task_id=task_id,
+        amount_cents=obj.get("amount"),
+    )
+
+
+async def _on_dispute_closed(
+    session: AsyncSession, gateway: PaymentGateway, obj: dict[str, Any], event_id: str
+) -> None:
+    payment, tip = await _disputed_charge(session, obj.get("charge"))
+    target = payment if payment is not None else tip
+    if target is None:
+        return
+    outcome = str(obj.get("status"))
+    what = "payment" if payment is not None else "tip"
+    won = outcome in ("won", "warning_closed")
+    if won:
+        # Payouts for the task resume on the next cron run. A transfer reversed when the
+        # dispute opened is NOT re-sent automatically: the admin alert covers that.
+        target.disputed_at = None
+    _ledger(
+        session,
+        f"{what}.dispute_{'won' if won else 'lost'}",
+        payment=payment,
+        tip=tip,
+        amount_cents=obj.get("amount"),
+        provider_event_id=event_id,
+        dispute_id=obj.get("id"),
+        status=outcome,
+    )
+    audit(
+        session,
+        actor=None,
+        action=f"{what}.dispute_closed",
+        entity_type=what,
+        entity_id=target.id,
+        metadata={"dispute_id": obj.get("id"), "status": outcome},
+    )
+    await _alert_admins(
+        session,
+        key=f"chargeback:{obj.get('id')}:closed",
+        task_id=target.task_id,
+        amount_cents=obj.get("amount"),
+    )
 
 
 _HANDLERS = {
@@ -685,4 +922,6 @@ _HANDLERS = {
     "customer.subscription.deleted": _on_subscription_changed,
     "charge.refunded": _on_charge_refunded,
     "account.updated": _on_account_updated,
+    "charge.dispute.created": _on_dispute_created,
+    "charge.dispute.closed": _on_dispute_closed,
 }

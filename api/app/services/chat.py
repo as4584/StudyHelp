@@ -28,7 +28,7 @@ from app.models.entities import (
 )
 from app.observability.logging import event
 from app.providers.translation import TranslationError, TranslationProvider
-from app.services import notifications, rate_limits
+from app.services import contact_filter, notifications, policies, rate_limits
 
 log = logging.getLogger("chat")
 
@@ -97,6 +97,8 @@ async def send_message(
     assert other is not None
     await rate_limits.check_message(session, user.id)
     source = user.profile.preferred_language
+    if policies.is_minor(user.profile) or policies.is_minor(other):
+        body = contact_filter.redact(body)  # no off-platform contact with a minor
     msg = Message(conversation_id=conv.id, sender_id=user.id, body=body, source_language=source)
     session.add(msg)
     await session.flush()

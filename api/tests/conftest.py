@@ -197,9 +197,19 @@ def make_user(db: asyncpg.Connection) -> UserFactory:
         premium: bool = False,
         name: str | None = None,
         policy: bool = True,
+        email: str | None = None,
+        confirmed: bool = True,
     ) -> User:
+        """`email`: the sign-in address (in auth.users AND the token); `confirmed=False`: the
+        user signed up but never clicked the confirmation link."""
         uid = uuid.uuid4()
-        await db.execute("insert into auth.users(id, email) values ($1, $2)", uid, f"{uid}@t")
+        await db.execute(
+            "insert into auth.users(id, email, email_confirmed_at) values ($1, $2,"
+            " case when $3 then now() end)",
+            uid,
+            email or f"{uid}@t",
+            confirmed,
+        )
         await db.execute(
             "insert into profiles(id, role, display_name, preferred_language) values ($1,$2,$3,$4)",
             uid,
@@ -235,7 +245,8 @@ def make_user(db: asyncpg.Connection) -> UserFactory:
                 uid,
                 f"sub_{uid.hex[:10]}",
             )
-        return User(uid, role, make_token(str(uid)))
+        token = make_token(str(uid), email=email) if email else make_token(str(uid))
+        return User(uid, role, token)
 
     return factory
 
