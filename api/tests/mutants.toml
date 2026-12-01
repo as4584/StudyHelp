@@ -626,3 +626,88 @@ file = "app/services/account.py"
 old = "            await storage.delete(bucket, paths)"
 new = "            pass"
 why = "the user's uploaded files are removed from storage"
+
+# ---------------------------------------------------------------- admin user management
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if profile.is_active and await _active_admins(session) <= 1:"
+new = "    if profile.is_active and await _active_admins(session) < 1:"
+why = "the last active admin can't be removed"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = 'select(func.count()).where(Profile.role == "admin", Profile.is_active.is_(True))'
+new = 'select(func.count()).where(Profile.role == "admin")'
+why = "suspended admins don't count toward the last-admin guard"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if email and email.strip().lower().endswith(DEMO_DOMAIN):"
+new = "    if email and email.endswith(DEMO_DOMAIN):"
+why = "demo accounts can't be changed (any case)"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if (sent or 0) >= EMAILS_PER_HOUR:"
+new = "    if (sent or 0) > EMAILS_PER_HOUR:"
+why = "account-help emails are rate limited per user"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "            AuditLog.entity_id == str(user_id),"
+new = ""
+why = "the email rate limit is per target user"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "        if open_work or pending:"
+new = "        if open_work:"
+why = "tutors with pending payouts can't become admins"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "where(Transfer.tutor_id == user_id, Transfer.status == \"pending\")"
+new = "where(Transfer.tutor_id == user_id, Transfer.status == \"never\")"
+why = "pending transfers block promotion"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "        if active:"
+new = "        if False:"
+why = "students with active requests can't become admins"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if not profile.is_active:\n        raise InvalidState"
+new = "    if False:\n        raise InvalidState"
+why = "suspended users can't be promoted"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "    if r.status_code >= 400:"
+new = "    if r.status_code >= 600:"
+why = "a refused email is reported, not logged as sent"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = '''        params = {"redirect_to": f"{s.web_base_url.rstrip('/')}/reset-password"}'''
+new = "        params = {}"
+why = "reset links land on our reset page"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "Profile.display_name.ilike(like),"
+new = "Profile.display_name.like(like),"
+why = "search is case-insensitive"
+
+[[mutant]]
+file = "app/services/admin_users.py"
+old = "func.public.user_email(Profile.id).ilike(like),"
+new = "Profile.display_name.ilike(like),"
+why = "search matches email"
+
+[[mutant]]
+file = "app/routers/admin.py"
+old = "    return out.model_copy(update={\"email\": row.email, \"email_confirmed\": row.email_confirmed})"
+new = "    return out.model_copy(update={\"email\": row.email})"
+why = "confirmed status reaches the admin list"

@@ -9,4 +9,4 @@ export function siteOrigin(): string {
 }
 
 /** Pages anyone may find through a search engine. Everything else is behind sign-in. */
-export const PUBLIC_PATHS = ["/", "/login", "/signup", "/terms", "/privacy"] as const;
+export const PUBLIC_PATHS = ["/", "/login", "/signup", "/terms", "/privacy", "/help"] as const;

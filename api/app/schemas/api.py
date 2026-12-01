@@ -552,6 +552,10 @@ class TaskDraftOut(BaseModel):
 
 class AdminUserOut(ProfileOut):
     created_at: datetime
+    # Admin-only fields: never on a non-admin response.
+    email: str | None = None
+    # None = unknown (Supabase Auth could not be asked).
+    email_confirmed: bool | None = None
     # Photos stay out of the admin list (unused there, and up to ~500 x 30 KB per load).
     avatar_url: str | None = Field(default=None, exclude=True)
 

@@ -36,6 +36,12 @@ export default function SettingsPage() {
       </Section>
       {me.profile.role === "student" && <GuardianAccess />}
       <DataSection email={email} />
+      <p className="text-[14px] text-muted">
+        Need a hand?{" "}
+        <Link className="font-semibold text-tutor underline-offset-4 hover:underline" href="/help">
+          Visit Help
+        </Link>
+      </p>
     </div>
   );
 }
