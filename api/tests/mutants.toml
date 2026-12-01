@@ -554,6 +554,79 @@ old = "    if not await _send_request(session, profile, hour):"
 new = "    if False:"
 why = "resend is limited to once an hour"
 
+# ---------------------------------------------------------------- account settings (export/delete)
+[[mutant]]
+file = "app/services/account.py"
+old = "select(Message).where(Message.sender_id == uid)"
+new = "select(Message)"
+why = "export carries only messages the caller sent"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "select(Task).where(Task.student_id == uid)"
+new = "select(Task)"
+why = "export carries only the caller's own tasks"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "return bool(stamps) and now - max(stamps) <= REAUTH_SECONDS"
+new = "return True"
+why = "deleting needs a fresh sign-in"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    return bool(stamps) and now - max(stamps) <= REAUTH_SECONDS"
+new = "    return bool(stamps) and now - max(stamps) < REAUTH_SECONDS"
+why = "re-auth window boundary is inclusive"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "        if others is None:"
+new = "        if False:"
+why = "the last active admin cannot delete themselves"
+
+[[mutant]]
+file = "app/services/account.py"
+old = ".where(Profile.role == \"admin\", Profile.is_active, Profile.id != uid)"
+new = ".where(Profile.role == \"admin\", Profile.id != uid)"
+why = "only active admins count as another admin"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    if busy is not None:"
+new = "    if False:"
+why = "deletion refused while a session is in progress"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "or_(Task.student_id == uid, Task.hired_tutor_id == uid),\n            Task.status.in_(BUSY_TASK),"
+new = "Task.student_id == uid,\n            Task.status.in_(BUSY_TASK),"
+why = "a hired tutor cannot delete mid-session either"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    if held is not None:"
+new = "    if False:"
+why = "deletion refused while a payment is held"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    profile.is_active = False\n"
+new = ""
+why = "a deleted account can no longer use the API"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "    await delete_auth_user(uid)  # fails -> nothing above is committed\n    await session.commit()"
+new = "    await session.commit()\n    await delete_auth_user(uid)"
+why = "a failed sign-in delete leaves the account untouched"
+
+[[mutant]]
+file = "app/services/account.py"
+old = "            await storage.delete(bucket, paths)"
+new = "            pass"
+why = "the user's uploaded files are removed from storage"
+
 # ---------------------------------------------------------------- Security hardening
 
 [[mutant]]
