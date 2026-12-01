@@ -779,6 +779,80 @@ old = "if k != \"link\""
 new = "if True"
 why = "whiteboard drops element links"
 
+# ---------------------------------------------------------------- Chargeback protection
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "PAYOUT_HOLD = timedelta(days=7)"
+new = "PAYOUT_HOLD = timedelta(days=0)"
+why = "payouts wait 7 days"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Payment.payout_after <= now,\n"
+new = ""
+why = "payments are not paid out before the hold ends"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Tip.payout_after <= now,\n"
+new = ""
+why = "tips are not paid out before the hold ends"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                Tip.task_id.not_in(_frozen_tasks()),\n"
+new = ""
+why = "a dispute freezes the whole task"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "                ~select(Transfer.id).where(Transfer.payment_id == Payment.id).exists(),\n"
+new = ""
+why = "a payment is transferred at most once"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "            transfer.status = \"reversed\""
+new = "            pass"
+why = "a dispute reverses the transfer"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "        target.disputed_at = None"
+new = "        pass"
+why = "a won dispute lifts the freeze"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "    won = outcome in (\"won\", \"warning_closed\")"
+new = "    won = True"
+why = "a lost dispute keeps the freeze"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "    \"charge.dispute.created\": _on_dispute_created,\n"
+new = ""
+why = "dispute webhook is handled"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "        except ProviderError as exc:"
+new = "        except ZeroDivisionError as exc:"
+why = "a failed reversal never fails the webhook"
+
+[[mutant]]
+file = "app/services/payments.py"
+old = "            kind=\"chargeback\","
+new = "            kind=\"dispute_opened\","
+why = "admins are alerted to chargebacks"
+
+[[mutant]]
+file = "app/routers/notifications.py"
+old = "    paid = await payments.pay_out_due(session, gateway)\n"
+new = "    paid = {\"payouts\": 0}\n"
+why = "the cron makes the payouts"
+
 # ---------------------------------------------------------------- admin user management
 [[mutant]]
 file = "app/services/admin_users.py"

@@ -50,10 +50,8 @@ async def task_quote(task_id: uuid.UUID, student: StudentDep, session: SessionDe
 async def release(
     task_id: uuid.UUID, student: StudentDep, session: SessionDep, gateway: GatewayDep
 ) -> ReleaseOut:
-    transfer = await payments.release_payment(session, gateway, student, task_id)
-    if transfer is None:
-        return ReleaseOut(queued=True)
-    return ReleaseOut(queued=False, transfer=TransferOut.model_validate(transfer))
+    payment = await payments.release_payment(session, gateway, student, task_id)
+    return ReleaseOut(queued=True, payout_after=payment.payout_after)
 
 
 @router.post("/tasks/{task_id}/tips", response_model=RedirectOut)

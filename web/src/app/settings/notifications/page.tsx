@@ -22,6 +22,7 @@ const LABELS: Record<Kind, { title: string; hint: string }> = {
   dispute_opened: { title: "Disputes opened", hint: "Someone opens a dispute on one of your sessions." },
   dispute_resolved: { title: "Disputes resolved", hint: "Our team settles a dispute you're part of." },
   session_reminder: { title: "Session reminders", hint: "15 minutes before a scheduled session starts." },
+  chargeback: { title: "Chargebacks", hint: "When a card dispute opens or closes on a session payment or tip." },
 };
 
 /** Which emails each person gets when they're not on the site. Saved as soon as a box changes. */

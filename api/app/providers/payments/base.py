@@ -46,6 +46,10 @@ class PaymentGateway(Protocol):
 
     async def refund(self, *, charge_id: str, idempotency_key: str) -> str: ...
 
+    async def reverse_transfer(self, *, transfer_id: str, idempotency_key: str) -> str:
+        """Pull a whole transfer back from the connected account; returns the reversal id."""
+        ...
+
     async def resolve_charge(self, payment_intent_id: str) -> str | None:
         """Return the PaymentIntent's latest charge id (needed for source_transaction)."""
         ...

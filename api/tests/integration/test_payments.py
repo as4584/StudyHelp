@@ -14,6 +14,17 @@ from app.services import payments
 from tests.conftest import Flow, UserFactory
 
 
+async def pay_out_now(db) -> int:  # type: ignore[no-untyped-def]
+    """Skip the 7-day chargeback hold and run the payout cron step."""
+    from app.core.db import get_sessionmaker
+    from app.providers.payments import get_gateway
+
+    await db.execute("update payments set payout_after = now() - interval '1 second'")
+    await db.execute("update tips set payout_after = now() - interval '1 second'")
+    async with get_sessionmaker()() as s:
+        return (await payments.pay_out_due(s, get_gateway()))["payouts"]
+
+
 async def _payment(db, task_id: str):  # type: ignore[no-untyped-def]
     return await db.fetchrow("select * from payments where task_id = $1", uuid.UUID(task_id))
 
@@ -77,13 +88,17 @@ async def test_duplicate_webhook_event_is_ignored(flow: Flow, db) -> None:  # ty
 async def test_release_once_transfers_net_and_records_fee(flow: Flow, db) -> None:  # type: ignore[no-untyped-def]
     await flow.to("delivered", amount=2000)
     r = await flow.client.post(f"/tasks/{flow.task_id}/release", headers=flow.student.h)
-    assert r.status_code == 200 and r.json()["transfer"]["amount_cents"] == 1500
-    assert r.json()["transfer"]["provider_transfer_id"].startswith("tr_")
+    assert r.status_code == 200 and r.json()["queued"] and r.json()["payout_after"]
     r2 = await flow.client.post(f"/tasks/{flow.task_id}/release", headers=flow.student.h)
     assert r2.status_code == 409  # duplicate release prevented
-    assert await db.fetchval("select count(*) from transfers") == 1
     p = await _payment(db, flow.task_id)
     assert p["status"] == "released"
+    # The transfer waits out the chargeback hold, then the cron sends it exactly once.
+    assert await db.fetchval("select count(*) from transfers") == 0
+    assert await pay_out_now(db) == 1
+    assert await pay_out_now(db) == 0
+    t = await db.fetchrow("select * from transfers")
+    assert t["amount_cents"] == 1500 and t["provider_transfer_id"].startswith("tr_")
     state = (await flow.client.get(f"/tasks/{flow.task_id}/payment", headers=flow.tutor.h)).json()
     assert state["transfer"]["amount_cents"] == 1500
 
@@ -106,19 +121,20 @@ async def test_release_and_tips_wait_for_payout_onboarding(
     f = Flow(client, await make_user("student"), await make_user("tutor", payouts=False))
     await f.to("delivered")
     r = await client.post(f"/tasks/{f.task_id}/release", headers=f.student.h)
-    assert r.status_code == 200 and r.json() == {"queued": True, "transfer": None}
+    assert r.status_code == 200 and r.json()["queued"] and r.json()["transfer"] is None
     task = (await client.get(f"/tasks/{f.task_id}", headers=f.student.h)).json()
     assert task["status"] == "completed"  # the student is done; the review and tips open
-    assert (await _payment(db, f.task_id))["status"] == "held"
+    assert (await _payment(db, f.task_id))["status"] == "released"
     r = await client.post(
         f"/tasks/{f.task_id}/tips", headers=f.student.h, json={"amount_cents": 500}
     )
     sid = r.json()["url"].split("?")[0].rsplit("/", 1)[1]
     await client.post(f"/simulated/checkout/{sid}/complete", headers=f.student.h)
     assert await db.fetchval("select status from tips") == "paid"
+    assert await pay_out_now(db) == 0  # hold over, but no payout account yet
     assert await db.fetchval("select count(*) from transfers") == 0
 
-    # The tutor finishes payout setup: everything that waited is paid out.
+    # The tutor finishes payout setup: everything that waited (and is due) is paid out.
     assert (await client.post("/tutors/me/connect", headers=f.tutor.h, json={})).status_code == 200
     assert (await client.post("/simulated/connect/complete", headers=f.tutor.h)).status_code == 200
     assert (await _payment(db, f.task_id))["status"] == "released"
@@ -173,6 +189,8 @@ async def test_admin_can_resolve_dispute_by_release(flow: Flow, make_user: UserF
     )
     assert r.status_code == 200
     assert (await _payment(db, flow.task_id))["status"] == "released"
+    assert await db.fetchval("select count(*) from transfers") == 0  # held 7 days
+    assert await pay_out_now(db) == 1
     rev = (await flow.client.get("/admin/revenue", headers=admin.h)).json()
     assert rev["platform_fees_earned_cents"] == 500 and rev["tutor_payouts_cents"] == 1500
 
@@ -198,6 +216,10 @@ async def test_tips_go_fully_to_tutor_and_are_validated(
     sid = r.json()["url"].split("?")[0].rsplit("/", 1)[1]
     r = await c.post(f"/simulated/checkout/{sid}/complete", headers=flow.student.h)
     assert r.status_code == 200
+    tip = await db.fetchrow("select * from tips")
+    assert tip["status"] == "paid" and tip["payout_after"] is not None  # held 7 days
+    assert await db.fetchval("select count(*) from transfers where tip_id is not null") == 0
+    await pay_out_now(db)
     tip = await db.fetchrow("select * from tips")
     assert tip["status"] == "transferred"
     t = await db.fetchrow("select * from transfers where tip_id = $1", tip["id"])

@@ -9,6 +9,7 @@ from app.api.dependencies import SessionDep, UserDep
 from app.core.config import get_settings
 from app.core.errors import InvalidState
 from app.models.entities import Profile
+from app.routers.payments import GatewayDep
 from app.schemas.api import (
     NotificationPrefOut,
     NotificationPrefsIn,
@@ -16,7 +17,7 @@ from app.schemas.api import (
     UnsubscribeIn,
     UnsubscribeOut,
 )
-from app.services import notifications
+from app.services import notifications, payments
 
 router = APIRouter(tags=["notifications"])
 
@@ -69,12 +70,16 @@ async def unsubscribe(body: UnsubscribeIn, session: SessionDep) -> UnsubscribeOu
 
 
 @router.api_route("/internal/cron/notifications", methods=["GET", "POST"], include_in_schema=False)
-async def cron_deliver(authorization: str = Header(default="")) -> dict[str, int]:
-    """Sends delayed chat emails and retries failed sends. Vercel cron calls it with
-    `Authorization: Bearer <CRON_SECRET>`; without a configured secret it does not exist."""
+async def cron_deliver(
+    session: SessionDep, gateway: GatewayDep, authorization: str = Header(default="")
+) -> dict[str, int]:
+    """Sends delayed chat emails, retries failed sends, and makes the tutor payouts whose
+    chargeback hold has passed. The scheduler calls it with `Authorization: Bearer
+    <CRON_SECRET>`; without a configured secret it does not exist."""
     secret = get_settings().cron_secret
     if not secret:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
     if not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    return await notifications.deliver_due(limit=200)
+    paid = await payments.pay_out_due(session, gateway)
+    return {**await notifications.deliver_due(limit=200), **paid}

@@ -1310,7 +1310,8 @@
               "task_delivered",
               "dispute_opened",
               "dispute_resolved",
-              "session_reminder"
+              "session_reminder",
+              "chargeback"
             ],
             "title": "Kind",
             "type": "string"
@@ -1338,7 +1339,8 @@
                 "task_delivered",
                 "dispute_opened",
                 "dispute_resolved",
-                "session_reminder"
+                "session_reminder",
+                "chargeback"
               ]
             },
             "title": "Enabled",
@@ -2161,6 +2163,18 @@
       },
       "ReleaseOut": {
         "properties": {
+          "payout_after": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout After"
+          },
           "queued": {
             "title": "Queued",
             "type": "boolean"
@@ -3026,7 +3040,8 @@
                   "task_delivered",
                   "dispute_opened",
                   "dispute_resolved",
-                  "session_reminder"
+                  "session_reminder",
+                  "chargeback"
                 ],
                 "type": "string"
               },
