@@ -155,6 +155,15 @@ async def test_one_recipient_is_not_emailed_twice_in_minutes_by_anyone(
     assert (await client.post("/me/policy", headers=s2.h, json=body)).status_code == 200
 
 
+async def test_a_student_can_resend_their_own_guardian_request_right_away(
+    client: httpx.AsyncClient, make_user: UserFactory
+) -> None:
+    # The stranger cooldown only stops OTHER students; your own first resend still goes out.
+    s = await _minor(client, make_user, "mom@example.com")
+    r = await client.post("/me/policy/guardian/resend", headers=s.h)
+    assert r.status_code == 200, r.text
+
+
 async def test_revoked_invites_count_toward_the_cap(flow: Flow, db: asyncpg.Connection) -> None:
     for i in range(5):
         r = await flow.client.post(

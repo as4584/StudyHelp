@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 
 from app.api.dependencies import AdminDep, SessionDep
@@ -33,18 +33,47 @@ from app.schemas.api import (
     TutorOut,
 )
 from app.services import admin as admin_service
-from app.services import policies, reviews
+from app.services import admin_users, policies, reviews
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 GatewayDep = Annotated[PaymentGateway, Depends(get_gateway)]
 
 
+def _user_out(row: admin_users.UserRow) -> AdminUserOut:
+    out = AdminUserOut.model_validate(row.profile)
+    return out.model_copy(update={"email": row.email, "email_confirmed": row.email_confirmed})
+
+
 @router.get("/users", response_model=list[AdminUserOut])
-async def users(_: AdminDep, session: SessionDep) -> list[AdminUserOut]:
-    rows = (
-        await session.execute(select(Profile).order_by(Profile.created_at.desc()).limit(500))
-    ).scalars()
-    return [AdminUserOut.model_validate(p) for p in rows]
+async def users(
+    _: AdminDep,
+    session: SessionDep,
+    q: Annotated[str, Query(max_length=100)] = "",
+    limit: Annotated[int, Query(ge=1, le=admin_users.PAGE_MAX)] = admin_users.PAGE_MAX,
+) -> list[AdminUserOut]:
+    """Newest first; `q` matches display name or email (case-insensitive)."""
+    return [_user_out(r) for r in await admin_users.search_users(session, q, limit)]
+
+
+@router.post("/users/{user_id}/make-admin", response_model=AdminUserOut)
+async def make_admin(user_id: uuid.UUID, admin: AdminDep, session: SessionDep) -> AdminUserOut:
+    return _user_out(await admin_users.make_admin(session, admin, user_id))
+
+
+@router.post("/users/{user_id}/remove-admin", response_model=AdminUserOut)
+async def remove_admin(user_id: uuid.UUID, admin: AdminDep, session: SessionDep) -> AdminUserOut:
+    return _user_out(await admin_users.remove_admin(session, admin, user_id))
+
+
+@router.post("/users/{user_id}/send-password-reset", status_code=204)
+async def send_password_reset(user_id: uuid.UUID, admin: AdminDep, session: SessionDep) -> None:
+    """Emails the user a reset link. The link is never shown to the admin."""
+    await admin_users.send_auth_email(session, admin, user_id, "password_reset")
+
+
+@router.post("/users/{user_id}/resend-confirmation", status_code=204)
+async def resend_confirmation(user_id: uuid.UUID, admin: AdminDep, session: SessionDep) -> None:
+    await admin_users.send_auth_email(session, admin, user_id, "confirmation")
 
 
 @router.post("/users/{user_id}/{action}", response_model=AdminUserOut)

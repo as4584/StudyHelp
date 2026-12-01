@@ -1,7 +1,7 @@
 "use client";
 
 import { ProfilePhoto } from "@/components/profile-photo";
-import { Bell, BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
+import { KeyRound, Bell, BookOpen, Inbox, LayoutDashboard, LogOut, Scale, Sparkles, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -113,7 +113,7 @@ function UnreadDot({ count }: { count: number }) {
 }
 
 /** Public pages (landing, auth) render without the workspace chrome. */
-const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|unsubscribe$)/;
+const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|help$|unsubscribe$)/;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -164,6 +164,9 @@ function SiteFooter({ className = "" }: { className?: string }) {
           </a>
         </address>
         <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link href="/help" className={footerLink}>
+            Help
+          </Link>
           <Link href="/terms" className={footerLink}>
             Terms
           </Link>
@@ -227,6 +230,14 @@ function Account() {
           {me.premium ? " · Premium" : ""}
         </div>
       </div>
+      <Link
+        href="/reset-password"
+        aria-label="Change password"
+        title="Change password"
+        className="rounded-[6px] p-2 text-muted transition-colors hover:bg-sunken hover:text-ink"
+      >
+        <KeyRound size={16} strokeWidth={1.75} aria-hidden />
+      </Link>
       <Link
         href="/settings/notifications"
         aria-label="Email settings"
@@ -339,6 +350,13 @@ function MobileAccount() {
   return (
     <div className="flex items-center gap-1">
       <ProfilePhoto />
+      <Link
+        href="/reset-password"
+        aria-label="Change password"
+        className="tap inline-flex size-10 items-center justify-center rounded-[6px] text-muted hover:bg-sunken hover:text-ink"
+      >
+        <KeyRound size={18} strokeWidth={1.75} aria-hidden />
+      </Link>
       <Link
         href="/settings/notifications"
         aria-label="Email settings"
