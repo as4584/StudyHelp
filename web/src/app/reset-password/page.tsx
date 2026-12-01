@@ -30,7 +30,8 @@ export default function ResetPasswordPage() {
         await supabase()
           .auth.setSession({ access_token: at, refresh_token: rt })
           .catch(() => undefined);
-      if (at || frag.get("error_code") || code) window.history.replaceState(window.history.state, "", window.location.pathname);
+      if (at || frag.get("error_code") || code)
+        window.history.replaceState(window.history.state, "", window.location.pathname);
       const { data } = await supabase().auth.getSession();
       if (alive) setState(data.session ? "ready" : "expired");
     })();
