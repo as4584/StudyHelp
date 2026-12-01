@@ -21,6 +21,16 @@ export default function ResetPasswordPage() {
         await supabase()
           .auth.exchangeCodeForSession(code)
           .catch(() => undefined);
+      // A link made without the browser's own sign-in handshake (for example one sent for you by
+      // support) carries the session in the #fragment instead of ?code=.
+      const frag = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const at = frag.get("access_token");
+      const rt = frag.get("refresh_token");
+      if (at && rt)
+        await supabase()
+          .auth.setSession({ access_token: at, refresh_token: rt })
+          .catch(() => undefined);
+      if (at || frag.get("error_code") || code) window.history.replaceState(null, "", window.location.pathname);
       const { data } = await supabase().auth.getSession();
       if (alive) setState(data.session ? "ready" : "expired");
     })();
@@ -34,7 +44,8 @@ export default function ResetPasswordPage() {
       {state === "checking" && <p role="status">Checking your link…</p>}
       {state === "expired" && (
         <p role="alert" data-testid="reset-expired">
-          This link has expired or was already used.{" "}
+          This link has expired, was already used, or was opened somewhere other than where you asked for it (a
+          different browser or phone). Links work once. Ask for a new one and open it in the same browser.{" "}
           <Link className="font-semibold text-tutor underline" href="/forgot-password">
             Send a new one
           </Link>
