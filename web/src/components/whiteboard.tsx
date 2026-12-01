@@ -8,6 +8,7 @@ import { Download, PenLine, X } from "lucide-react";
 import type { RemoteParticipant, Room } from "livekit-client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui";
 import { api, ApiError, sendOnUnload, type Schemas } from "@/lib/api";
@@ -328,7 +329,9 @@ export function WhiteboardDialog({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  return (
+  // Portal to <body>: the December theme blurs page sections, and a blur makes "fixed" children
+  // size to that section instead of the screen (board spilled sideways and strokes missed).
+  return createPortal(
     <div
       ref={dialogRef}
       role="dialog"
@@ -382,7 +385,8 @@ export function WhiteboardDialog({
           />
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
