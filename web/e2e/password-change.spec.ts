@@ -38,7 +38,7 @@ for (const [name, code, shown] of [
     );
     await openChangeForm(page);
     await save(page).click();
-    await expect(page.getByRole("alert")).toContainText(shown);
+    await expect(page.getByRole("alert").filter({ hasText: shown })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save new password" })).toBeEnabled();
   });
 }
@@ -54,7 +54,7 @@ test("when the service never answers, we say we can't tell instead of spinning f
   await save(page).click();
   await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
   await page.clock.fastForward(21_000);
-  await expect(page.getByRole("alert")).toContainText(/can't tell if your password changed/i);
+  await expect(page.getByRole("alert").filter({ hasText: /can't tell if your password changed/i })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save new password" })).toBeEnabled();
 });
 
