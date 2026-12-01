@@ -34,7 +34,7 @@ POLICIES = {
     "tutor": ("tutor_agreement", "Tutor Policy and Independent Contractor Agreement"),
     "student": ("student_policy", "Student and Parent Policy and Terms of Use"),
 }
-VERSIONS = {"tutor_agreement": "draft-2026-11-30", "student_policy": "draft-2026-11-30"}
+VERSIONS = {"tutor_agreement": "draft-2026-12-01", "student_policy": "draft-2026-11-30"}
 # How many rules each policy's acknowledgment checklist has (the `rules` arrays in policies.ts).
 RULE_COUNTS = {"tutor_agreement": 5, "student_policy": 4}
 ADULT_AGE = 18

@@ -31,7 +31,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
     slug: "tutor",
     title: "Tutor Policy and Independent Contractor Agreement",
     shortTitle: "Tutor Policy and Contractor Agreement",
-    version: "draft-2026-11-30",
+    version: "draft-2026-12-01",
     final: false,
     updated: DRAFT_NOTE,
     rules: [
@@ -153,7 +153,7 @@ These are the most serious rules on this platform. There are no second chances f
 
 8.1. You keep 75% of the session price for each completed session, plus 100% of any tips the student gives you.
 
-8.2. Pay is sent through Stripe, after the session is completed and the payment is released under the platform's payment process. You must keep a valid Stripe account connected to receive pay. You are responsible for any fees your own bank or Stripe account charges you.
+8.2. Pay is sent through Stripe, after the session is completed and the payment is released under the platform's payment process. Each payment is held for 7 days after it is released before it is paid out to you, so that card disputes can be resolved first. You must keep a valid Stripe account connected to receive pay. You are responsible for any fees your own bank or Stripe account charges you.
 
 8.3. If a payment is reversed or charged back because of your fraud or violation (for example, you took payment for work that broke Section 3 or Section 4), the reversed amount will be taken out of your current or future payouts.
 
