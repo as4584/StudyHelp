@@ -20,8 +20,7 @@ def _years_ago(n: int) -> str:
 
 async def _guardian(make_user: UserFactory, email: str = "lani@example.com") -> User:
     """A guardian account signed in (confirmed email) as `email`."""
-    g = await make_user("guardian")
-    return User(g.id, "guardian", make_token(str(g.id), email=email))
+    return await make_user("guardian", email=email)
 
 
 async def _decide(client: httpx.AsyncClient, g: User, student: User, verb: str) -> int:
@@ -150,11 +149,15 @@ async def test_minor_cannot_book_until_guardian_consents(
     assert p["accepted"] and p["minor"] and not p["guardian_consent"] and not p["ready"]
     assert p["guardian_consent_status"] == "pending"
 
-    await flow.to("bid")  # a minor may still post and receive offers...
+    await flow.post_task()  # a minor may still post a request...
+    # ...but no tutor sees it or can offer on it until the guardian approves.
+    feed = (await client.get("/tasks?scope=open", headers=tutor.h)).json()
+    assert flow.task_id not in [x["id"] for x in feed]
+    assert (await client.get(f"/tasks/{flow.task_id}", headers=tutor.h)).status_code == 404
     r = await client.post(
-        f"/tasks/{flow.task_id}/hire", headers=student.h, json={"bid_id": flow.bid_id}
+        f"/tasks/{flow.task_id}/bids", headers=tutor.h, json={"amount_cents": 2000, "message": "hi"}
     )
-    assert r.status_code == 403 and "guardian" in r.text  # ...but not book while pending
+    assert r.status_code == 404
 
     admin = await make_user("admin")
     rows = (await client.get("/admin/policy-acceptances", headers=admin.h)).json()
@@ -182,6 +185,9 @@ async def test_minor_cannot_book_until_guardian_consents(
     assert p["ready"] and p["guardian_consent"] and p["guardian_consent_status"] == "verified"
     assert p["guardian_consent_at"]
     assert (await client.get("/guardian/consents", headers=lani.h)).json() == []
+    feed = (await client.get("/tasks?scope=open", headers=tutor.h)).json()
+    assert flow.task_id in [x["id"] for x in feed]  # visible once approved
+    await flow.bid()
     await flow.hire()
 
     rows = (await client.get("/admin/policy-acceptances", headers=admin.h)).json()
@@ -208,10 +214,11 @@ async def test_guardian_decline_blocks_booking(
     }
     assert (await client.post("/me/policy", headers=student.h, json=body)).status_code == 200
     lani = await _guardian(make_user)
+    assert await _decide(client, lani, student, "approve") == 204
+    await flow.to("bid")  # an offer made while consent stood...
     assert await _decide(client, lani, student, "decline") == 204
     p = (await client.get("/me", headers=student.h)).json()["policy"]
     assert not p["ready"] and p["guardian_consent_status"] == "declined"
-    await flow.to("bid")
     r = await client.post(
         f"/tasks/{flow.task_id}/hire", headers=student.h, json={"bid_id": flow.bid_id}
     )
@@ -284,6 +291,8 @@ async def test_guardian_is_emailed_and_resend_is_limited(
         return [r["to_email"] for r in rows]
 
     assert await queued() == ["lani@example.com"]
+    # The student's own resend goes out straight away (per-student caps limit it, not the
+    # cooldown that stops other students emailing the same stranger).
     r = await client.post("/me/policy/guardian/resend", headers=student.h)
     assert r.status_code == 200, r.text
     assert len(await queued()) == 2
@@ -359,7 +368,15 @@ async def test_students_must_be_13_or_older(
     }
     r = await client.post("/me/policy", headers=s.h, json={**body, "date_of_birth": _years_ago(12)})
     assert r.status_code == 409 and "13 or older" in r.text
+    # The failed check is remembered: typing an older date afterwards is refused.
     r = await client.post("/me/policy", headers=s.h, json={**body, "date_of_birth": _years_ago(13)})
+    assert r.status_code == 403 and "13 or older" in r.text
+    assert not (await client.get("/me", headers=s.h)).json()["policy"]["accepted"]
+    # A different 13-year-old who gets it right first time is fine.
+    s2 = await make_user("student", policy=False)
+    r = await client.post(
+        "/me/policy", headers=s2.h, json={**body, "date_of_birth": _years_ago(13)}
+    )
     assert r.status_code == 200 and r.json()["policy"]["accepted"]
 
 

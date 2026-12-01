@@ -9,6 +9,7 @@ first, so neither side silently overwrites the other.
 import json
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -36,6 +37,24 @@ async def _task(session: SessionDep, user: CurrentUser, task_id: uuid.UUID, lock
     if task.status not in OPEN:
         raise InvalidState("the whiteboard opens once the session is paid")
     return task
+
+
+# Element types that load another site inside the board (and run it in the other person's
+# browser); element `link`s are clickable URLs. Neither belongs on a tutoring whiteboard.
+BLOCKED_TYPES = {"embeddable", "iframe"}
+
+
+def safe_scene(scene: dict[str, Any]) -> dict[str, Any]:
+    """Drop embeddable/iframe elements and every element's `link`, whatever the client sent."""
+    elements = scene.get("elements")
+    if not isinstance(elements, list):
+        return scene
+    kept = [
+        {k: v for k, v in el.items() if k != "link"} if isinstance(el, dict) else el
+        for el in elements
+        if not (isinstance(el, dict) and el.get("type") in BLOCKED_TYPES)
+    ]
+    return {**scene, "elements": kept}
 
 
 def _out(wb: TaskWhiteboard | None, read_only: bool = False) -> WhiteboardOut:
@@ -73,6 +92,7 @@ async def put_whiteboard(
 ) -> WhiteboardOut | JSONResponse:
     # The request body is already capped by BodyLimitMiddleware; this guards the stored scene.
     # Measure UTF-8 bytes: the default ASCII escaping would count Hindi or emoji text 2-6x.
+    body.scene = safe_scene(body.scene)
     size = len(json.dumps(body.scene, separators=(",", ":"), ensure_ascii=False).encode())
     if size > WHITEBOARD_MAX_BYTES:
         return JSONResponse(
