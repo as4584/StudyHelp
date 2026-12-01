@@ -18,6 +18,7 @@ import {
   useAction,
 } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { AdminUsers } from "@/components/admin-users";
 import { TrustAdmin } from "@/components/trust-admin";
 import { api, money, type Schemas } from "@/lib/api";
 
@@ -25,7 +26,6 @@ type Revenue = Schemas["RevenueOut"];
 type Tutor = Schemas["PublicTutorOut"];
 type Dispute = Schemas["DisputeOut"];
 type Payment = Schemas["PaymentOut"];
-type User = Schemas["AdminUserOut"];
 type Audit = Schemas["AuditOut"];
 type Acceptance = Schemas["PolicyAcceptanceOut"];
 type Stats = Schemas["AdminStatsOut"];
@@ -36,7 +36,6 @@ export default function OperationsPage() {
   const [pending, setPending] = useState<Tutor[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [audit, setAudit] = useState<Audit[]>([]);
   const a = useAction();
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -48,12 +47,11 @@ export default function OperationsPage() {
       api<Tutor[]>("/admin/tutors?status=pending"),
       api<Dispute[]>("/admin/disputes"),
       api<Payment[]>("/admin/payments"),
-      api<User[]>("/admin/users"),
       api<Audit[]>("/admin/audit"),
     ]);
-    let r: Revenue, t: Tutor[], d: Dispute[], p: Payment[], u: User[], l: Audit[];
+    let r: Revenue, t: Tutor[], d: Dispute[], p: Payment[], l: Audit[];
     try {
-      [r, t, d, p, u, l] = await all;
+      [r, t, d, p, l] = await all;
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
       return;
@@ -62,7 +60,6 @@ export default function OperationsPage() {
     setPending(t);
     setDisputes(d);
     setPayments(p);
-    setUsers(u);
     setAudit(l);
   }, []);
   useEffect(() => {
@@ -215,42 +212,7 @@ export default function OperationsPage() {
           )}
         </Section>
 
-        <Section title={`People · ${users.length}`}>
-          <ul className="divide-y divide-rule">
-            {users.map((u) => (
-              <li key={u.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <Avatar name={u.display_name} tone={u.role === "tutor" ? "tutor" : "muted"} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold text-ink">{u.display_name}</span>
-                    <span className="text-[13px] text-muted capitalize">
-                      {u.role}
-                      {!u.is_active && <span className="text-danger"> · suspended</span>}
-                    </span>
-                  </span>
-                </span>
-                {u.id !== me.profile.id && (
-                  <button
-                    disabled={a.pending}
-                    className={`shrink-0 rounded-[6px] px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${
-                      u.is_active
-                        ? "text-muted hover:bg-danger-soft hover:text-danger"
-                        : "text-tutor hover:bg-tutor-soft"
-                    }`}
-                    onClick={() =>
-                      act(
-                        () => api(`/admin/users/${u.id}/${u.is_active ? "suspend" : "reactivate"}`, { body: {} }),
-                        u.is_active ? `${u.display_name} suspended` : `${u.display_name} reactivated`,
-                      )
-                    }
-                  >
-                    {u.is_active ? "Suspend" : "Reactivate"}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <AdminUsers meId={me.profile.id} />
 
         <PolicyAcceptances />
 

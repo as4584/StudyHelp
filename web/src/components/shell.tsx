@@ -113,7 +113,7 @@ function UnreadDot({ count }: { count: number }) {
 }
 
 /** Public pages (landing, auth) render without the workspace chrome. */
-const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|unsubscribe$)/;
+const BARE = /^\/($|login|signup|onboard|policies\/|terms$|privacy$|help$|unsubscribe$)/;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -164,6 +164,9 @@ function SiteFooter({ className = "" }: { className?: string }) {
           </a>
         </address>
         <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link href="/help" className={footerLink}>
+            Help
+          </Link>
           <Link href="/terms" className={footerLink}>
             Terms
           </Link>
