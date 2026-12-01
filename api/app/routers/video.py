@@ -29,14 +29,34 @@ async def join_video(
 ) -> VideoJoinOut:
     j = await video.join(session, provider, user, task_id)
     return VideoJoinOut(
-        url=j.url, token=j.token, expires_at=j.expires_at, room=j.room, identity=j.identity
+        url=j.url,
+        token=j.token,
+        expires_at=j.expires_at,
+        room=j.room,
+        identity=j.identity,
+        recording=j.recording,
     )
 
 
 @router.get("/{task_id}/video", response_model=VideoStatusOut)
 async def video_status(task_id: uuid.UUID, user: UserDep, session: SessionDep) -> VideoStatusOut:
-    state, joinable = await video.status(session, user, task_id)
-    return VideoStatusOut(status=state, joinable=joinable)
+    st = await video.status(session, user, task_id)
+    return VideoStatusOut(
+        status=st.status,
+        joinable=st.joinable,
+        recording_notice=st.recording_notice,
+        notice_acknowledged=st.notice_acknowledged,
+        recording=st.recording,
+    )
+
+
+@router.post("/{task_id}/video/recording-notice", status_code=204)
+async def acknowledge_recording_notice(
+    task_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> None:
+    """The participant read "This session is recorded for safety and dispute resolution" and
+    agreed. Logged with their user id and the time; required before joining a recorded call."""
+    await video.acknowledge_recording(session, user, task_id)
 
 
 @router.post("/{task_id}/video/end", response_model=VideoStatusOut)

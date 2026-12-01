@@ -9,6 +9,8 @@ from app.api.dependencies import SessionDep, UserDep
 from app.core.config import get_settings
 from app.core.errors import InvalidState
 from app.models.entities import Profile
+from app.providers.storage import get_storage
+from app.providers.video import get_video_provider
 from app.routers.payments import GatewayDep
 from app.schemas.api import (
     NotificationPrefOut,
@@ -17,7 +19,7 @@ from app.schemas.api import (
     UnsubscribeIn,
     UnsubscribeOut,
 )
-from app.services import notifications, payments
+from app.services import notifications, payments, recordings
 
 router = APIRouter(tags=["notifications"])
 
@@ -82,4 +84,8 @@ async def cron_deliver(
     if not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     paid = await payments.pay_out_due(session, gateway)
-    return {**await notifications.deliver_due(limit=200), **paid}
+    out = {**await notifications.deliver_due(limit=200), **paid}
+    # Same schedule: finish recordings whose webhook was missed, then apply retention.
+    out["recordings_reconciled"] = await recordings.reconcile(get_video_provider())
+    out["recordings_deleted"] = await recordings.purge_expired(get_storage())
+    return out

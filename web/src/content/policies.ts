@@ -31,7 +31,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
     slug: "tutor",
     title: "Tutor Policy and Independent Contractor Agreement",
     shortTitle: "Tutor Policy and Contractor Agreement",
-    version: "draft-2026-11-08",
+    version: "draft-2026-11-30",
     final: false,
     updated: DRAFT_NOTE,
     rules: [
@@ -53,7 +53,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
       },
       {
         label: "Recording consent",
-        text: "I understand sessions may be recorded for safety and quality, and I consent to being recorded.",
+        text: "I understand video sessions are recorded for safety and dispute resolution, and I consent to being recorded.",
       },
     ],
     body: `
@@ -123,7 +123,7 @@ These are the most serious rules on this platform. There are no second chances f
 
 5.5. Sessions happen only through the platform's video system. Do not move a session to a personal video account or any other app.
 
-5.6. Recording. Sessions may be recorded by the platform for safety and quality. By signing this agreement and teaching on the platform, you consent to being recorded during sessions.
+5.6. Recording. Video calls are recorded (audio, video and shared screens) for safety and dispute resolution. Before joining a recorded call, each participant sees a notice and must agree; a red "Recording" sign shows during the call. Recordings are kept privately for 90 days, or longer only while a dispute about that session is open, and then deleted. Only the student, the tutor, the student's linked parent or guardian, and Company staff can watch them. By signing this agreement and teaching on the platform, you consent to being recorded during video sessions, and you must acknowledge the notice before each recorded session.
 
 5.7. Do not use alcohol, tobacco, or drugs during a session, and do not teach while impaired.
 
@@ -223,7 +223,7 @@ By signing, you confirm that you read this whole agreement, understood it, and a
 • No off-platform work: All bookings, messages, sessions, and payments with platform students stay on the platform.
 • No contact sharing: I will never share my personal contact information with students or ask for theirs.
 • Minors and safety: I will keep all contact school-focused, never meet a student in person, never send any sexual or romantic content, and will report safety concerns to the Company right away.
-• Recording consent: I understand sessions may be recorded for safety and quality, and I consent to being recorded.
+• Recording consent: I understand video sessions are recorded for safety and dispute resolution, and I consent to being recorded.
 
 Global Study Help Tutor LLC · ed@globalstudyhelptutor.com · (551) 239-3476
 `,
@@ -232,7 +232,7 @@ Global Study Help Tutor LLC · ed@globalstudyhelptutor.com · (551) 239-3476
     slug: "student",
     title: "Student and Parent Policy and Terms of Use",
     shortTitle: "Student and Parent Policy",
-    version: "draft-2026-11-08",
+    version: "draft-2026-11-30",
     final: false,
     updated: DRAFT_NOTE,
     rules: [
@@ -250,7 +250,7 @@ Global Study Help Tutor LLC · ed@globalstudyhelptutor.com · (551) 239-3476
       },
       {
         label: "Recording consent",
-        text: "I understand sessions may be recorded for safety and quality, and I consent to that recording.",
+        text: "I understand video sessions are recorded for safety and dispute resolution, and I consent to that recording.",
       },
     ],
     body: `
@@ -322,7 +322,7 @@ These terms are between Global Study Help Tutor LLC ("the Company," "we," "us") 
 
 6.2. Never meet a tutor in person. If a tutor suggests meeting in person or contacting you outside the platform, tell a parent/guardian and report it to us at ed@globalstudyhelptutor.com right away.
 
-6.3. Recording: sessions may be recorded by the platform for safety and quality. By using this service, you (and, for a minor, the parent/guardian) consent to session recording.
+6.3. Recording: Video calls are recorded (audio, video and shared screens) for safety and dispute resolution. Before joining a recorded call, each participant sees a notice and must agree; a red "Recording" sign shows during the call. Recordings are kept privately for 90 days, or longer only while a dispute about that session is open, and then deleted. Only the student, the tutor, the student's linked parent or guardian, and Company staff can watch them. By using this service, you (and, for a minor, the parent/guardian) consent to session recording. A participant who does not agree cannot join a recorded session.
 
 6.4. Parents and guardians may ask to review information about their own child's sessions, such as scheduling, attendance, and session summaries, by writing to ed@globalstudyhelptutor.com.
 
@@ -373,7 +373,7 @@ By signing, you confirm that you read these terms, understood them, and agree to
 • Academic integrity: I will not ask a tutor to complete graded work, write essays for me to submit, take tests or quizzes, or log into my school accounts.
 • On-platform payments only: I will pay only through the platform and will never pay a tutor directly or off-platform.
 • Cancellation policy: I understand the 12-hour rule — cancel 12+ hours ahead for a full refund/credit, less than 12 hours for 50%, and no-shows are charged in full.
-• Recording consent: I understand sessions may be recorded for safety and quality, and I consent to that recording.
+• Recording consent: I understand video sessions are recorded for safety and dispute resolution, and I consent to that recording.
 
 For a student under 18, a parent or guardian also signs with their full name and consents on the student's behalf before any session can be booked.
 

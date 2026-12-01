@@ -2148,6 +2148,88 @@
         "title": "RecapOut",
         "type": "object"
       },
+      "RecordingLinkOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "RecordingLinkOut",
+        "type": "object"
+      },
+      "RecordingOut": {
+        "properties": {
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "starting",
+              "active",
+              "stopping",
+              "complete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "status",
+          "duration_s",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "RecordingOut",
+        "type": "object"
+      },
       "RedirectOut": {
         "properties": {
           "url": {
@@ -3164,6 +3246,11 @@
             "title": "Identity",
             "type": "string"
           },
+          "recording": {
+            "default": false,
+            "title": "Recording",
+            "type": "boolean"
+          },
           "room": {
             "title": "Room",
             "type": "string"
@@ -3191,6 +3278,21 @@
         "properties": {
           "joinable": {
             "title": "Joinable",
+            "type": "boolean"
+          },
+          "notice_acknowledged": {
+            "default": false,
+            "title": "Notice Acknowledged",
+            "type": "boolean"
+          },
+          "recording": {
+            "default": false,
+            "title": "Recording",
+            "type": "boolean"
+          },
+          "recording_notice": {
+            "default": false,
+            "title": "Recording Notice",
             "type": "boolean"
           },
           "status": {
@@ -6586,6 +6688,117 @@
         ]
       }
     },
+    "/tasks/{task_id}/recordings": {
+      "get": {
+        "description": "Student, hired tutor, linked guardian or admin; everyone else 404.",
+        "operationId": "list_recordings_tasks__task_id__recordings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordingOut"
+                  },
+                  "title": "Response List Recordings Tasks  Task Id  Recordings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Recordings",
+        "tags": [
+          "recordings"
+        ]
+      }
+    },
+    "/tasks/{task_id}/recordings/{recording_id}/link": {
+      "post": {
+        "operationId": "recording_link_tasks__task_id__recordings__recording_id__link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recording Link",
+        "tags": [
+          "recordings"
+        ]
+      }
+    },
     "/tasks/{task_id}/release": {
       "post": {
         "operationId": "release_tasks__task_id__release_post",
@@ -7232,6 +7445,48 @@
           }
         ],
         "summary": "Join Video",
+        "tags": [
+          "video"
+        ]
+      }
+    },
+    "/tasks/{task_id}/video/recording-notice": {
+      "post": {
+        "description": "The participant read \"This session is recorded for safety and dispute resolution\" and\nagreed. Logged with their user id and the time; required before joining a recorded call.",
+        "operationId": "acknowledge_recording_notice_tasks__task_id__video_recording_notice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Acknowledge Recording Notice",
         "tags": [
           "video"
         ]

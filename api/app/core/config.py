@@ -93,6 +93,33 @@ class Settings(BaseSettings):
     livekit_public_url: str = ""  # wss:// address browsers connect to
     video_token_ttl_s: int = Field(default=600, ge=60, le=3600)
 
+    # Session recording (LiveKit Egress -> S3-compatible storage, e.g. Supabase Storage's S3
+    # endpoint, private bucket). Off unless RECORDING_ENABLED and every RECORDING_S3_* is set.
+    recording_enabled: bool = False
+    recording_s3_endpoint: str = ""
+    recording_s3_region: str = ""
+    recording_s3_access_key: str = ""
+    recording_s3_secret: str = ""
+    recording_s3_bucket: str = "session-recordings"
+    recording_retention_days: int = Field(default=90, ge=1)
+
+    @property
+    def recording_active(self) -> bool:
+        """Recording runs only when switched on, fully configured and video itself is on."""
+        return (
+            self.recording_enabled
+            and self.video_enabled
+            and all(
+                (
+                    self.recording_s3_endpoint,
+                    self.recording_s3_region,
+                    self.recording_s3_access_key,
+                    self.recording_s3_secret,
+                    self.recording_s3_bucket,
+                )
+            )
+        )
+
     # Bot check (Cloudflare Turnstile) on sign-up. When unset outside production, Cloudflare's
     # published always-pass test secret is used, so local runs and CI need no real keys.
     turnstile_secret_key: str = ""

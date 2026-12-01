@@ -143,8 +143,8 @@ why = "browsing tutors cannot read a session's video status"
 
 [[mutant]]
 file = "app/services/video.py"
-old = "    return state, task.status in JOINABLE"
-new = "    return state, True"
+old = "        task.status in JOINABLE,"
+new = "        True,"
 why = "video is joinable only while the session is funded"
 
 [[mutant]]
@@ -185,8 +185,8 @@ why = "credentials are short-lived"
 
 [[mutant]]
 file = "app/providers/video/__init__.py"
-old = '{"video": {"room": room, "roomCreate": True}}'
-new = '{"video": {"room": room, "roomAdmin": True, "roomCreate": True}}'
+old = 'grant = {"room": room, "roomCreate": True}'
+new = 'grant = {"room": room, "roomAdmin": True, "roomCreate": True}'
 why = "the close-room token is least-privilege"
 
 [[mutant]]
@@ -553,6 +553,133 @@ file = "app/services/policies.py"
 old = "    if not await _send_request(session, profile, hour):"
 new = "    if False:"
 why = "resend is limited to once an hour"
+
+# ---------------------------------------------------------------- session recording
+[[mutant]]
+file = "app/services/recordings.py"
+old = "    if active() and not await has_consent(session, task_id, user_id):"
+new = "    if False:"
+why = "a recorded call needs the participant's notice acknowledgement before a join token"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "            RecordingConsent.user_id == user_id,\n"
+new = ""
+why = "one participant's acknowledgement never counts for the other"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "    if user.role == \"admin\" or user.id in (task.student_id, task.hired_tutor_id):"
+new = "    if True:"
+why = "only the parties and admins see recordings; everyone else 404"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "                    GuardianLink.status == \"active\",\n"
+new = ""
+why = "a guardian sees recordings only once their link is verified (accepted)"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "                    GuardianLink.student_id == task.student_id,\n"
+new = ""
+why = "a guardian sees only their own linked child's recordings"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "rec.status != \"complete\":"
+new = "rec.status == \"nope\":"
+why = "deleted recordings have no playback link"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "LINK_TTL_S = 300"
+new = "LINK_TTL_S = 3600"
+why = "playback links live five minutes"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "                        ~open_dispute,\n"
+new = ""
+why = "an open dispute holds its recording past retention"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "Dispute.status == \"open\""
+new = "Dispute.status != \"open\""
+why = "a resolved dispute releases the recording for deletion"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "SessionRecording.ended_at < cutoff,"
+new = "SessionRecording.ended_at > cutoff,"
+why = "only recordings older than retention are deleted"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "timedelta(days=s.recording_retention_days)"
+new = "timedelta(days=s.recording_retention_days - 2)"
+why = "retention is exactly 90 days"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "    if not s.recording_active:\n        return False\n"
+new = ""
+why = "disabled or unconfigured recording starts nothing"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "    if running is not None:"
+new = "    if False:"
+why = "one egress per call; a rejoin never starts a second"
+
+[[mutant]]
+file = "app/services/recordings.py"
+old = "                        SessionRecording.updated_at < now - STALE_AFTER,\n"
+new = ""
+why = "the poller waits for the webhook before asking LiveKit"
+
+[[mutant]]
+file = "app/services/video.py"
+old = "    if role == \"tutor\":\n        recording = await"
+new = "    if role == \"student\":\n        recording = await"
+why = "recording starts when the tutor joins"
+
+[[mutant]]
+file = "app/services/video.py"
+old = "    await recordings.stop_for_room(session, provider, room)\n"
+new = ""
+why = "ending the session stops the recording"
+
+[[mutant]]
+file = "app/routers/recordings.py"
+old = "    if not provider.verify_webhook(body, authorization):"
+new = "    if False:"
+why = "unsigned egress webhooks are refused"
+
+[[mutant]]
+file = "app/routers/recordings.py"
+old = "    if not recordings.active():"
+new = "    if False:"
+why = "the webhook does not exist while recording is off"
+
+[[mutant]]
+file = "app/providers/video/__init__.py"
+old = " and claims.get(\"sha256\") == digest"
+new = ""
+why = "the webhook signature covers the body"
+
+[[mutant]]
+file = "app/providers/video/__init__.py"
+old = "claims.get(\"iss\") == api_key and "
+new = ""
+why = "the webhook must be signed for our API key"
+
+[[mutant]]
+file = "app/core/config.py"
+old = "            and self.video_enabled\n"
+new = ""
+why = "recording needs video on"
 
 # ---------------------------------------------------------------- account settings (export/delete)
 [[mutant]]

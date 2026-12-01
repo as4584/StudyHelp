@@ -506,11 +506,31 @@ class VideoJoinOut(BaseModel):
     expires_at: datetime
     room: str
     identity: str
+    recording: bool = False  # this call is being recorded right now
 
 
 class VideoStatusOut(BaseModel):
     status: Literal["none", "created", "active", "ended"]
     joinable: bool
+    # Recording is switched on: each participant must acknowledge the notice before joining.
+    recording_notice: bool = False
+    notice_acknowledged: bool = False
+    recording: bool = False
+
+
+class RecordingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    task_id: uuid.UUID
+    status: Literal["starting", "active", "stopping", "complete", "failed"]
+    duration_s: int | None
+    started_at: datetime
+    ended_at: datetime | None
+
+
+class RecordingLinkOut(BaseModel):
+    url: str
+    expires_at: datetime
 
 
 class WhiteboardOut(BaseModel):

@@ -115,7 +115,7 @@ async def test_video_opens_only_once_the_session_is_paid(flow: Flow, stage: str)
         r = await join(flow)
         assert r.status_code == 409 and r.json()["code"] == "invalid_state"
         st = (await flow.client.get(f"/tasks/{flow.task_id}/video", headers=flow.tutor.h)).json()
-        assert st == {"status": "none", "joinable": False}
+        assert (st["status"], st["joinable"]) == ("none", False)
     else:
         assert (await join(flow)).status_code == 409
 
@@ -131,7 +131,7 @@ async def test_ending_closes_the_room_and_blocks_new_credentials(flow: Flow) -> 
     await flow.to("paid")
     room = (await join(flow)).json()["room"]
     st = (await flow.client.get(f"/tasks/{flow.task_id}/video", headers=flow.student.h)).json()
-    assert st == {"status": "active", "joinable": True}
+    assert (st["status"], st["joinable"]) == ("active", True)
 
     r = await flow.client.post(f"/tasks/{flow.task_id}/video/end", headers=flow.tutor.h)
     assert r.status_code == 200 and r.json()["status"] == "ended"
@@ -144,7 +144,7 @@ async def test_ending_closes_the_room_and_blocks_new_credentials(flow: Flow) -> 
 
     # While the session is still funded, a new call can start, in a new room.
     st = (await flow.client.get(f"/tasks/{flow.task_id}/video", headers=flow.student.h)).json()
-    assert st == {"status": "ended", "joinable": True}
+    assert (st["status"], st["joinable"]) == ("ended", True)
     r = await join(flow, "tutor")
     assert r.status_code == 200 and r.json()["room"] != room
 

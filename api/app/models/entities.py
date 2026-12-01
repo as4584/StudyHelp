@@ -162,6 +162,43 @@ class VideoSession(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class SessionRecording(Base):
+    """One LiveKit egress (mixed audio+video MP4) of a task's call, stored privately."""
+
+    __tablename__ = "session_recordings"
+    id: Mapped[uuid.UUID] = _pk()
+    task_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tasks.id"))
+    room_name: Mapped[str] = mapped_column(String)
+    egress_id: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="starting")
+    storage_path: Mapped[str] = mapped_column(String)
+    duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class RecordingConsent(Base):
+    """A participant acknowledged the recording notice for this task's calls."""
+
+    __tablename__ = "recording_consents"
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tasks.id"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("profiles.id"), primary_key=True
+    )
+    notice_version: Mapped[str] = mapped_column(String, primary_key=True)
+    acknowledged_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class TaskWhiteboard(Base):
     __tablename__ = "task_whiteboards"
     task_id: Mapped[uuid.UUID] = mapped_column(

@@ -20,7 +20,7 @@ from app.core.errors import Forbidden, InvalidState, NotFound
 from app.models.entities import Task, VideoSession
 from app.observability.logging import event
 from app.providers.video import VideoError, VideoProvider
-from app.services import marketplace
+from app.services import marketplace, recordings
 
 log = logging.getLogger("video")
 
@@ -35,6 +35,7 @@ class Join:
     expires_at: datetime
     room: str
     identity: str
+    recording: bool = False
 
 
 def new_room_name() -> str:
@@ -68,6 +69,9 @@ async def join(
     vs = await _get(session, task.id)
     if task.status not in JOINABLE:
         raise InvalidState("video opens once the session is paid")
+    # A recorded call needs this participant's acknowledgement of the notice first; no
+    # acknowledgement, no credential (declining means not joining a recorded session).
+    await recordings.require_consent(session, task.id, user.id)
     now = datetime.now(UTC)
     if vs is not None and vs.status == "ended":
         # A new call after an ended one: a fresh room, so old credentials stay useless.
@@ -90,17 +94,47 @@ async def join(
         metadata=f'{{"role":"{role}"}}',
         ttl_s=ttl,
     )
+    # Recording starts when the tutor joins (the session itself) and runs until it ends.
+    if role == "tutor":
+        recording = await recordings.start_if_needed(session, provider, task.id, room)
+    else:
+        recording = await recordings.is_recording(session, room)
     event(log, "video.join", user_id=str(user.id), task_id=str(task.id), role=role)
-    return Join(provider.public_url, token, now + timedelta(seconds=ttl), room, identity)
+    expires = now + timedelta(seconds=ttl)
+    return Join(provider.public_url, token, expires, room, identity, recording)
 
 
-async def status(session: AsyncSession, user: CurrentUser, task_id: uuid.UUID) -> tuple[str, bool]:
+@dataclass(frozen=True)
+class Status:
+    status: str
+    joinable: bool
+    recording_notice: bool  # recording is on: the notice must be acknowledged before joining
+    notice_acknowledged: bool
+    recording: bool  # an egress is running in the current room right now
+
+
+async def status(session: AsyncSession, user: CurrentUser, task_id: uuid.UUID) -> Status:
     task = await marketplace.get_visible_task(session, user, task_id)
     if user.role != "admin" and user.id not in (task.student_id, task.hired_tutor_id):
         raise NotFound("task not found")
     vs = await _get(session, task.id)
     state = vs.status if vs else "none"
-    return state, task.status in JOINABLE
+    on = recordings.active()
+    return Status(
+        state,
+        task.status in JOINABLE,
+        on,
+        on and await recordings.has_consent(session, task.id, user.id),
+        on and vs is not None and await recordings.is_recording(session, vs.room_name),
+    )
+
+
+async def acknowledge_recording(
+    session: AsyncSession, user: CurrentUser, task_id: uuid.UUID
+) -> None:
+    task = await _task_for_party(session, user, task_id)
+    await recordings.acknowledge(session, user, task.id)
+    await session.commit()
 
 
 async def end(
@@ -120,5 +154,6 @@ async def end(
     except VideoError as exc:
         # New credentials are already refused and live ones expire within the token TTL.
         event(log, "video.close_failed", logging.WARNING, task_id=str(task.id), error=str(exc))
+    await recordings.stop_for_room(session, provider, room)
     event(log, "video.end", user_id=str(user.id), task_id=str(task.id))
     return "ended"
