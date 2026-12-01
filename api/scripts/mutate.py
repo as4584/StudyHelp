@@ -3,6 +3,10 @@
 Applies one textual mutant at a time from tests/mutants.toml, runs the test suite, restores
 the file byte-for-byte, and fails if any mutant survives (a surviving mutant = a missing test).
 
+Speed: each mutant first runs only the test files that mention the mutated module. A failure
+there already proves the mutant is caught. Only if they all pass does the full suite run, so a
+mutant is reported SURVIVED only when the whole suite passes, exactly as before.
+
   uv run python scripts/mutate.py            # all mutants
   uv run python scripts/mutate.py video      # only mutants whose file path contains "video"
 """
@@ -15,6 +19,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # uv from PATH, exactly as scripts/check runs it.
 PYTEST = ["uv", "run", "--frozen", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"]
+
+
+def related_tests(file: str) -> list[str]:
+    """Test files that mention the mutated module by name (e.g. "payments" for payments.py)."""
+    stem = Path(file).stem
+    if stem == "__init__":
+        stem = Path(file).parent.name
+    return sorted(
+        str(t.relative_to(ROOT))
+        for t in (ROOT / "tests").rglob("test_*.py")
+        if stem in t.read_text(encoding="utf-8")
+    )
+
+
+def fails(args: list[str]) -> bool:
+    r = subprocess.run(  # noqa: S603  (fixed argv, no shell)
+        args, cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return r.returncode != 0
 
 
 def main() -> int:
@@ -32,16 +55,12 @@ def main() -> int:
             continue
         path.write_bytes(text.replace(m["old"], m["new"]).encode())
         try:
-            r = subprocess.run(  # noqa: S603  (fixed argv, no shell)
-                PYTEST,
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            near = related_tests(m["file"])
+            killed = bool(near) and fails([*PYTEST[:-1], *near])
+            if not killed:
+                killed = fails(PYTEST)
         finally:
             path.write_bytes(src)
-        killed = r.returncode != 0
         print(("KILLED  " if killed else "SURVIVED"), m["file"], "|", m["why"])
         if not killed:
             survivors.append(m)
