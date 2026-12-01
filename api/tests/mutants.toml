@@ -143,8 +143,8 @@ why = "browsing tutors cannot read a session's video status"
 
 [[mutant]]
 file = "app/services/video.py"
-old = "    return state, task.status in JOINABLE"
-new = "    return state, True"
+old = "        task.status in JOINABLE,"
+new = "        True,"
 why = "video is joinable only while the session is funded"
 
 [[mutant]]
@@ -185,8 +185,8 @@ why = "credentials are short-lived"
 
 [[mutant]]
 file = "app/providers/video/__init__.py"
-old = '{"video": {"room": room, "roomCreate": True}}'
-new = '{"video": {"room": room, "roomAdmin": True, "roomCreate": True}}'
+old = 'grant = {"room": room, "roomCreate": True}'
+new = 'grant = {"room": room, "roomAdmin": True, "roomCreate": True}'
 why = "the close-room token is least-privilege"
 
 [[mutant]]
