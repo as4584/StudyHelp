@@ -619,7 +619,12 @@ export interface paths {
         get: operations["get_me_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Me
+         * @description Delete the caller's account. Needs a fresh sign-in; refused while a session or a held
+         *     payment is in progress, and for the last admin. Ledgers and audit logs are kept.
+         */
+        delete: operations["delete_me_me_delete"];
         options?: never;
         head?: never;
         /** Patch Me */
@@ -640,6 +645,27 @@ export interface paths {
          * @description Replace the tutor's weekly ranges and blocked dates. Booked sessions are kept.
          */
         put: operations["put_availability_me_availability_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Me
+         * @description Everything StudyHelp holds about the caller, as a JSON download. Only their own records,
+         *     and only the parts of shared records (chats) that they wrote themselves.
+         */
+        get: operations["export_me_me_export_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3869,6 +3895,24 @@ export interface operations {
             };
         };
     };
+    delete_me_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     patch_me_me_patch: {
         parameters: {
             query?: never;
@@ -3951,6 +3995,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_me_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

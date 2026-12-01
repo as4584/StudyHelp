@@ -1,13 +1,14 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import ClaimsDep, CurrentUser, SessionDep, TutorDep, UserDep
 from app.core.errors import DomainError
 from app.models.entities import Profile, TutorProfile
+from app.providers.storage import StorageProvider, get_storage
 from app.routers.avatars import avatar_link, avatar_version
 from app.schemas.api import (
     LANG_PATTERN,
@@ -22,7 +23,7 @@ from app.schemas.api import (
     TutorApplicationIn,
     TutorOut,
 )
-from app.services import bot_check, guardians, policies, reviews
+from app.services import account, bot_check, guardians, policies, reviews
 from app.services.audit import audit
 from app.services.payments import is_premium
 
@@ -125,6 +126,36 @@ async def patch_me(body: ProfilePatch, user: UserDep, session: SessionDep) -> Me
         profile.time_zone = body.time_zone or None
     await session.commit()
     return await _me(session, profile)
+
+
+@router.get("/me/export")
+async def export_me(user: UserDep, session: SessionDep) -> Response:
+    """Everything StudyHelp holds about the caller, as a JSON download. Only their own records,
+    and only the parts of shared records (chats) that they wrote themselves."""
+    import json
+
+    data = await account.export(session, user)
+    return Response(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="studyhelp-my-data.json"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.delete("/me", status_code=204)
+async def delete_me(
+    user: UserDep,
+    claims: ClaimsDep,
+    session: SessionDep,
+    storage: Annotated[StorageProvider, Depends(get_storage)],
+) -> Response:
+    """Delete the caller's account. Needs a fresh sign-in; refused while a session or a held
+    payment is in progress, and for the last admin. Ledgers and audit logs are kept."""
+    await account.delete_account(session, storage, user, claims.raw)
+    return Response(status_code=204)
 
 
 @router.put("/tutors/me/application", response_model=TutorOut)

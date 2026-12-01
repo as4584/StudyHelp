@@ -52,7 +52,7 @@ Students under 13 may not use the service. Students aged 13–17 need a parent o
 
 ## 5. Your Choices
 
-You can update your name, language and photo at any time in the app. You can ask us for a copy of your information, to correct it, or to delete your account by writing to ${BUSINESS.email}. Some records — such as payment and safety records — may be kept for as long as the law requires.
+You can update your name, language, time zone and photo at any time in Settings. In Settings you can also download a copy of your information or delete your account yourself, or you can ask us to do any of these by writing to ${BUSINESS.email}. Some records — such as payment and safety records — may be kept for as long as the law requires.
 
 ## 6. Security
 
