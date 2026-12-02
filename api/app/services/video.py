@@ -80,7 +80,7 @@ async def join(
         vs = VideoSession(task_id=task.id, room_name=new_room_name(), status="created")
         session.add(vs)
     if vs.status == "created":
-        vs.started_at = now
+        vs.status, vs.started_at = "active", now
     room = vs.room_name
     await session.commit()
 
