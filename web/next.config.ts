@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The sandbox builds into its own folder so it never overwrites a build under test (scripts/sandbox).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Browser protections: no framing (clickjacking), no MIME sniffing, camera/mic only for our own calls.
   async headers() {
     return [
