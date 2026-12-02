@@ -332,7 +332,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Chats
+         * @description "My questions": the student's own past conversations, newest first.
+         */
+        get: operations["list_chats_ai_chats_get"];
         put?: never;
         /** Create Chat */
         post: operations["create_chat_ai_chats_post"];
@@ -1705,6 +1709,28 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Subject */
+            subject: string;
+        };
+        /**
+         * AiChatSummaryOut
+         * @description One row of "My questions": what the student first asked, and when they last asked.
+         */
+        AiChatSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Asked At
+             * Format: date-time
+             */
+            last_asked_at: string;
+            /** Preview */
+            preview: string;
+            /** Questions */
+            questions: number;
             /** Subject */
             subject: string;
         };
@@ -3492,6 +3518,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_chats_ai_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiChatSummaryOut"][];
                 };
             };
         };

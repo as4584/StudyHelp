@@ -281,6 +281,42 @@
         "title": "AiChatOut",
         "type": "object"
       },
+      "AiChatSummaryOut": {
+        "description": "One row of \"My questions\": what the student first asked, and when they last asked.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_asked_at": {
+            "format": "date-time",
+            "title": "Last Asked At",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "preview",
+          "questions",
+          "last_asked_at"
+        ],
+        "title": "AiChatSummaryOut",
+        "type": "object"
+      },
       "AiExtractOut": {
         "properties": {
           "method": {
@@ -4219,6 +4255,35 @@
       }
     },
     "/ai/chats": {
+      "get": {
+        "description": "\"My questions\": the student's own past conversations, newest first.",
+        "operationId": "list_chats_ai_chats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AiChatSummaryOut"
+                  },
+                  "title": "Response List Chats Ai Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Chats",
+        "tags": [
+          "ai"
+        ]
+      },
       "post": {
         "operationId": "create_chat_ai_chats_post",
         "requestBody": {
