@@ -14,82 +14,64 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: scripts/check (full gate)
+  # The gate is split so the slow browser tests run in parallel slices. Wall-clock time is the
+  # slowest slice (about total/4) instead of the sum. Same checks, same required check name below.
+  gate:
+    name: gate (static checks, API tests, mutation)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # secret scan covers full history
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          version: "0.11.23"
-          enable-cache: true
-          cache-dependency-glob: api/uv.lock
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install API dependencies
-        working-directory: api
-        run: uv sync --frozen
-
-      - name: Install web dependencies and Chromium
-        working-directory: web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
-
-      - name: Start local Supabase (Postgres/Auth/Realtime/Storage) with an ES256 signing key
-        run: |
-          uv run --project api --with cryptography python scripts/gen_signing_key.py
-          cd infra
-          # Pull only what the gate uses (db, auth, rest, realtime, storage, kong): fewer, smaller
-          # images. Shared runners can hit the default registry's anonymous data cap
-          # ("toomanyrequests"), so retry and fall back to Docker Hub.
-          SKIP=studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
-          for registry in public.ecr.aws docker.io public.ecr.aws; do
-            if SUPABASE_INTERNAL_IMAGE_REGISTRY=$registry npx --yes supabase@2.122.0 start -x "$SKIP"; then
-              exit 0
-            fi
-            echo "supabase start failed via $registry; retrying"
-            npx --yes supabase@2.122.0 stop --no-backup || true
-            sleep 20
-          done
-          exit 1
-
-      - name: Write local env files from the running stack
-        run: scripts/local-env
-
-      - name: Canonical quality gate
-        run: scripts/check
-
+      - uses: ./.github/actions/stack
+      - name: Static checks, API tests, contract, secret scan
+        run: CHECK_PART=static scripts/check
       - name: Mutation testing (every critical rule must have a test that fails)
         working-directory: api
         run: uv run --frozen python scripts/mutate.py
-
-      - name: Keep holiday theme screenshots
-        if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: holiday-theme-${{ github.run_id }}
-          path: artifacts/holiday-theme/
-          if-no-files-found: ignore
-          retention-days: 14
-
       - name: Keep diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: diagnostics-${{ github.run_id }}
-          path: |
-            artifacts/
+          name: diagnostics-gate-${{ github.run_id }}
+          path: artifacts/
           retention-days: 14
+
+  e2e:
+    name: e2e (slice ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/stack
+        with:
+          browsers: "true"
+      - name: Build the web artifact and run this slice of the browser tests
+        run: CHECK_PART=e2e CHECK_SHARD=${{ matrix.shard }} scripts/check
+      - name: Keep diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: diagnostics-e2e-${{ strategy.job-index }}-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 14
+
+  # The required status check keeps its name: it passes only if every part above passed.
+  check:
+    name: scripts/check (full gate)
+    needs: [gate, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "gate: ${{ needs.gate.result }}  e2e: ${{ needs.e2e.result }}"
+          [ "${{ needs.gate.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ]
 
   api-image:
     name: API image (build once + smoke)
