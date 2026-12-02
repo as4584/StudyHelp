@@ -1,0 +1,59 @@
+name: Local stack
+description: Install dependencies and start the local Supabase stack the gate runs against.
+inputs:
+  browsers:
+    description: Install Chromium and WebKit for Playwright
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+      with:
+        version: "0.11.23"
+        enable-cache: true
+        cache-dependency-glob: api/uv.lock
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+
+    - name: Install API dependencies
+      shell: bash
+      working-directory: api
+      run: uv sync --frozen
+
+    - name: Install web dependencies
+      shell: bash
+      working-directory: web
+      run: npm ci
+
+    - name: Install Playwright browsers
+      if: inputs.browsers == 'true'
+      shell: bash
+      working-directory: web
+      run: npx playwright install --with-deps chromium webkit
+
+    - name: Start local Supabase (Postgres/Auth/Realtime/Storage) with an ES256 signing key
+      shell: bash
+      run: |
+        uv run --project api --with cryptography python scripts/gen_signing_key.py
+        cd infra
+        # Pull only what the gate uses (db, auth, rest, realtime, storage, kong): fewer, smaller
+        # images. Shared runners can hit the default registry's anonymous data cap
+        # ("toomanyrequests"), so retry and fall back to Docker Hub.
+        SKIP=studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+        for registry in public.ecr.aws docker.io public.ecr.aws; do
+          if SUPABASE_INTERNAL_IMAGE_REGISTRY=$registry npx --yes supabase@2.122.0 start -x "$SKIP"; then
+            exit 0
+          fi
+          echo "supabase start failed via $registry; retrying"
+          npx --yes supabase@2.122.0 stop --no-backup || true
+          sleep 20
+        done
+        exit 1
+
+    - name: Write local env files from the running stack
+      shell: bash
+      run: scripts/local-env
