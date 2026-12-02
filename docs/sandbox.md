@@ -26,6 +26,9 @@ scripts/sandbox down     # stop
 Accounts: `student@`, `tutor@`, `tutor2@`, `applicant@` (a pending tutor), `admin@`, `guardian@`
 `demo.gsht`, all with the demo password in `api/scripts/seed.py`. New accounts can be made at `/signup`.
 
+The web build goes in `web/.next` like every other build, so do not run `scripts/check` (the test gate)
+while the sandbox is up; run `scripts/sandbox up` again afterwards.
+
 ## What to try
 
 - Every role, every page, on a phone-sized window and a desktop one.

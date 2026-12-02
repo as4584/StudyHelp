@@ -9,7 +9,6 @@ __pycache__/
 # Node
 node_modules/
 .next/
-.next-sandbox/
 out/
 
 # Env & secrets (never commit)
