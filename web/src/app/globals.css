@@ -249,9 +249,12 @@ p {
  * Winter holiday theme (December 1 – January 6). html[data-holiday] is set before first paint by
  * the boot script in layout.tsx (and kept in sync by <HolidayTheme />); turn it off with
  * NEXT_PUBLIC_HOLIDAY_THEME=off. The pixel-art room IS the page background. Only readable
- * surfaces get frost: the header and footer bars and each block of page content. Frost is a light
- * paper tint at 97% plus blur: status colours like --attention need near-paper backgrounds for 4.5:1. A box-shadow of the same tint
- * pads the frost without changing layout.
+ * surfaces get frost: the header and footer bars and each block of page content. Frost is a solid
+ * light paper tint: status colours like --attention need near-paper backgrounds for 4.5:1, and a
+ * see-through or blurred panel leaves contrast checkers (and anything that measures it) guessing
+ * what is behind the text. No backdrop-filter either: it makes `position: fixed` children size to
+ * their panel instead of the screen. A box-shadow of the same tint pads the frost without changing
+ * layout.
  */
 html[data-holiday] body {
   background: #120a12;
@@ -265,17 +268,18 @@ html[data-holiday] body {
   image-rendering: pixelated;
 }
 html[data-holiday] {
-  --frost: rgb(253 252 250 / 0.97);
+  --frost: rgb(253 252 250);
 }
 html[data-holiday] header,
 html[data-holiday] footer,
 html[data-holiday] #main > :not([data-holiday-showcase]),
 html[data-holiday] [data-holiday-showcase] > section:first-child > div:first-child,
 html[data-holiday] [data-holiday-showcase] > :not(:first-child) {
-  background: var(--frost);
-  box-shadow: 0 0 0 12px var(--frost);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  /* Literal colour, not var(--frost): WebKit (iPhone) can leave a custom property set from the
+   * <html data-holiday> boot script unapplied on a repeat visit, which drops the panel's fill and
+   * leaves grey text on the dark scene. */
+  background: rgb(253 252 250);
+  box-shadow: 0 0 0 12px rgb(253 252 250);
   border-radius: var(--radius-sheet);
 }
 html[data-holiday] header,
