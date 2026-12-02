@@ -56,14 +56,14 @@ test("no past questions shows a friendly empty state; a failed load can be retri
   page: initial,
 }) => {
   const page = await login(browser, "student@demo.gsht", initial.viewportSize());
-  let calls = 0;
+  let down = true; // the page retries a failed GET once, so stay down until the test says otherwise
   await page.route("**/ai/chats", (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    calls += 1;
-    return calls === 1 ? route.fulfill({ status: 500, json: { detail: "down" } }) : route.fulfill({ json: [] });
+    return down ? route.fulfill({ status: 500, json: { detail: "down" } }) : route.fulfill({ json: [] });
   });
   await page.goto("/assistant/history");
   await expect(page.getByText("We couldn't load your questions.")).toBeVisible();
+  down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Nothing here yet.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Ask your first question" })).toBeVisible();
