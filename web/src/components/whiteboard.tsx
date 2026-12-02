@@ -405,6 +405,26 @@ export function WhiteboardButton({
 }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  // Return focus once the board is really gone (after React has removed it), not on a timer that
+  // can fire before the board's own teardown and lose the race to it.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    // The drawing library can still move focus while it tears down, so try again a few times, but
+    // only while focus has nowhere useful to be (never pull it off something the person chose).
+    const back = () => {
+      const a = document.activeElement;
+      if (!a || a === document.body || a === btn.current) btn.current?.focus();
+    };
+    btn.current?.focus();
+    const timers = [0, 50, 150, 400].map((ms) => window.setTimeout(back, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [open]);
   return (
     <>
       <Button
@@ -417,16 +437,7 @@ export function WhiteboardButton({
       >
         <PenLine size={17} aria-hidden /> Whiteboard
       </Button>
-      {open && (
-        <WhiteboardDialog
-          taskId={taskId}
-          room={room}
-          onClose={() => {
-            setOpen(false);
-            setTimeout(() => btn.current?.focus(), 0);
-          }}
-        />
-      )}
+      {open && <WhiteboardDialog taskId={taskId} room={room} onClose={() => setOpen(false)} />}
     </>
   );
 }
