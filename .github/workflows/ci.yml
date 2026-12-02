@@ -38,21 +38,28 @@ jobs:
           path: artifacts/
           retention-days: 14
 
+  # Slices are cut by device, then by count within a device: iPhone (WebKit) tests are about three
+  # times slower than Chromium ones, so an even split of tests left one slice doing most of the work.
   e2e:
-    name: e2e (slice ${{ matrix.shard }})
+    name: e2e (${{ matrix.label }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
+        include:
+          - { label: desktop, project: desktop, shard: "" }
+          - { label: mobile, project: mobile, shard: "" }
+          - { label: "iphone 1/3", project: iphone, shard: "1/3" }
+          - { label: "iphone 2/3", project: iphone, shard: "2/3" }
+          - { label: "iphone 3/3", project: iphone, shard: "3/3" }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/stack
         with:
           browsers: "true"
       - name: Build the web artifact and run this slice of the browser tests
-        run: CHECK_PART=e2e CHECK_SHARD=${{ matrix.shard }} scripts/check
+        run: CHECK_PART=e2e CHECK_PROJECT=${{ matrix.project }} CHECK_SHARD=${{ matrix.shard }} scripts/check
       - name: Keep diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v5
