@@ -28,8 +28,8 @@ why = "only this window's questions count"
 
 [[mutant]]
 file = "app/services/ai.py"
-old = 'AiMessage.role == "user"'
-new = 'AiMessage.role != "user"'
+old = 'AiChat.user_id == user.id, AiMessage.role == "user"'
+new = 'AiChat.user_id == user.id, AiMessage.role != "user"'
 why = "only the user's own questions count"
 
 [[mutant]]
@@ -1064,3 +1064,9 @@ file = "app/routers/admin.py"
 old = "    return out.model_copy(update={\"email\": row.email, \"email_confirmed\": row.email_confirmed})"
 new = "    return out.model_copy(update={\"email\": row.email})"
 why = "confirmed status reaches the admin list"
+
+[[mutant]]
+file = "app/services/ai.py"
+old = "            .where(AiChat.user_id == user.id)\n            .order_by(stats.c.last_asked_at.desc())"
+new = "            .where(AiChat.user_id != user.id)\n            .order_by(stats.c.last_asked_at.desc())"
+why = "My questions lists only the student's own chats"
