@@ -7,7 +7,7 @@ import type { BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidra
 import { Download, PenLine, X } from "lucide-react";
 import type { RemoteParticipant, Room } from "livekit-client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui";
@@ -406,6 +406,7 @@ export function WhiteboardButton({
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const openerId = useId();
   // Return focus once the board is really gone (after React has removed it), not on a timer that
   // can fire before the board's own teardown and lose the race to it.
   useEffect(() => {
@@ -417,11 +418,18 @@ export function WhiteboardButton({
     wasOpen.current = false;
     // The drawing library can still move focus while it tears down, so try again a few times, but
     // only while focus has nowhere useful to be (never pull it off something the person chose).
+    // The page can re-render and replace the button while the board is open, so look it up again
+    // rather than trusting a reference to a button that may no longer be on the page.
+    const target = () =>
+      btn.current?.isConnected
+        ? btn.current
+        : document.querySelector<HTMLButtonElement>(`[data-whiteboard-opener="${openerId}"]`);
     const back = () => {
       const a = document.activeElement;
-      if (!a || a === document.body || a === btn.current) btn.current?.focus();
+      const b = target();
+      if (b && (!a || a === document.body || a === b)) b.focus();
     };
-    btn.current?.focus();
+    target()?.focus();
     const timers = [0, 50, 150, 400].map((ms) => window.setTimeout(back, ms));
     return () => timers.forEach(clearTimeout);
   }, [open]);
@@ -429,6 +437,7 @@ export function WhiteboardButton({
     <>
       <Button
         ref={btn}
+        data-whiteboard-opener={openerId}
         variant={variant}
         onClick={() => {
           onOpen?.();
