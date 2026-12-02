@@ -23,9 +23,12 @@ export default function QuestionHistoryPage() {
     setFailed(false);
     api<Row[]>("/ai/chats").then(setRows, () => setFailed(true));
   }, []);
+  // Load once the student is known. Depending on `me` itself would reload (and wipe a shown error)
+  // every time the sign-in object is refreshed.
+  const ready = !!me;
   useEffect(() => {
-    if (me) load();
-  }, [me, load]);
+    if (ready) load();
+  }, [ready, load]);
 
   const askTutor = (id: string) =>
     act.run(async () => {
