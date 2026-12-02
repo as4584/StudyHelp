@@ -13,7 +13,8 @@ FAST=0
 [[ "${1:-}" == "--fast" ]] && FAST=1
 # CI splits the gate so the slow browser tests run in parallel shards:
 #   CHECK_PART=static   everything except the browser tests
-#   CHECK_PART=e2e      only the browser tests (CHECK_SHARD=i/n runs the i-th of n slices)
+#   CHECK_PART=e2e      only the browser tests (CHECK_PROJECT=desktop|mobile|iphone narrows to one device,
+#                       CHECK_SHARD=i/n runs the i-th of n slices of what is left)
 #   CHECK_PART=all      (default) the whole gate, as on a laptop
 PART="${CHECK_PART:-all}"
 
@@ -94,7 +95,7 @@ for _ in $(seq 1 120); do
 done
 curl -sf "http://127.0.0.1:$API_PORT/ready" | tee "$LOGS/ready.json"; echo
 (cd web && E2E_BASE_URL="http://localhost:$WEB_PORT" E2E_API_URL="http://127.0.0.1:$API_PORT" \
-  npx --no-install playwright test ${CHECK_SHARD:+--shard="$CHECK_SHARD"})
+  npx --no-install playwright test ${CHECK_PROJECT:+--project="$CHECK_PROJECT"} ${CHECK_SHARD:+--shard="$CHECK_SHARD"})
 pass "playwright e2e"
 
 printf '\n\033[1;32mFULL CHECK PASSED:\033[0m %s\n' "${PASSED[*]}"

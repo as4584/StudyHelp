@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# An isolated copy of the whole product for an agent (or a person) to play with and try to break.
+#
+#   scripts/sandbox up      seed fresh demo data, then start the API and the web app
+#   scripts/sandbox reset   put the demo data back to a clean state (servers keep running)
+#   scripts/sandbox down    stop both servers
+#
+# Isolation: it talks only to the LOCAL Supabase stack (refuses anything else), binds to 127.0.0.1,
+# and every outside service is fake: payments, email, AI, video, storage of real files. There are no
+# real keys here, nothing it does can reach the live site, a real card, or a real person.
+# Ports: API 8200, web 3200 (the test gate uses 8100/3100). The web build goes in web/.next like any
+# other build, so do not run the test gate (scripts/check) while the sandbox is up.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$(pwd)"
+API_PORT=8200
+WEB_PORT=3200
+LOGS="$ROOT/artifacts/sandbox"
+mkdir -p "$LOGS"
+
+need_local_stack() {
+  if ! curl -sf -m 3 http://127.0.0.1:54321/auth/v1/health >/dev/null; then
+    echo "The local Supabase stack is not running. Start it first:  (cd infra && npx supabase start)" >&2
+    exit 1
+  fi
+  [[ -f api/.env && -f web/.env.local ]] || scripts/local-env
+  # Never run against anything but this machine.
+  grep -Eq '^SUPABASE_URL=http://(127\.0\.0\.1|localhost):' api/.env \
+    || { echo "api/.env does not point at the local stack; refusing to start a sandbox." >&2; exit 1; }
+  grep -Eq '^DATABASE_URL=.*@(127\.0\.0\.1|localhost):' api/.env \
+    || { echo "api/.env database is not local; refusing to start a sandbox." >&2; exit 1; }
+}
+
+seed() { (cd api && uv run --frozen python -m alembic upgrade head >/dev/null 2>&1 && uv run --frozen python scripts/seed.py --reset >/dev/null); }
+
+stop_ports() {
+  if command -v powershell >/dev/null 2>&1; then
+    powershell -NoProfile -Command "foreach(\$p in $API_PORT,$WEB_PORT){Get-NetTCPConnection -LocalPort \$p -State Listen -ErrorAction SilentlyContinue | % { Stop-Process -Id \$_.OwningProcess -Force }}" || true
+  elif command -v lsof >/dev/null 2>&1; then
+    for p in "$API_PORT" "$WEB_PORT"; do lsof -ti "tcp:$p" -sTCP:LISTEN | xargs -r kill 2>/dev/null || true; done
+  fi
+}
+
+case "${1:-}" in
+  up)
+    need_local_stack
+    stop_ports
+    echo "Seeding fresh demo data..."
+    seed
+    echo "Building the web app (about a minute)..."
+    (cd web && NEXT_PUBLIC_API_URL="http://127.0.0.1:$API_PORT" npx --no-install next build >"$LOGS/build.log" 2>&1) \
+      || { echo "Build failed; see $LOGS/build.log" >&2; exit 1; }
+    (cd api && ENVIRONMENT=development PAYMENTS_PROVIDER=fake LLM_PROVIDER=fake TRANSLATION_PROVIDER=fake \
+      VIDEO_ENABLED=true VIDEO_PROVIDER=fake TASKS_PER_DAY=1000 \
+      CORS_ORIGINS="[\"http://localhost:$WEB_PORT\",\"http://127.0.0.1:$WEB_PORT\"]" WEB_BASE_URL="http://localhost:$WEB_PORT" \
+      nohup uv run --frozen python -m uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" >"$LOGS/api.log" 2>&1 </dev/null &)
+    (cd web && nohup npx --no-install next start -H 127.0.0.1 -p "$WEB_PORT" >"$LOGS/web.log" 2>&1 </dev/null &)
+    for _ in $(seq 1 90); do
+      curl -sf "http://127.0.0.1:$API_PORT/ready" >/dev/null && curl -sf -o /dev/null "http://localhost:$WEB_PORT" && break
+      sleep 1
+    done
+    curl -sf "http://127.0.0.1:$API_PORT/ready" >/dev/null || { echo "API did not start; see $LOGS/api.log" >&2; exit 1; }
+    cat <<MSG
+
+Sandbox is up (this computer only).
+  Web  http://localhost:$WEB_PORT
+  API  http://127.0.0.1:$API_PORT   (docs: /docs)
+Demo accounts (all share the demo password in api/scripts/seed.py):
+  student@demo.gsht  tutor@demo.gsht  tutor2@demo.gsht  applicant@demo.gsht  admin@demo.gsht  guardian@demo.gsht
+Payments, email, AI and video are fakes. Break whatever you like; 'scripts/sandbox reset' restores the data.
+Rules and how to report what you find: docs/sandbox.md
+MSG
+    ;;
+  reset)
+    need_local_stack
+    seed
+    echo "Sandbox data reset to the clean demo state."
+    ;;
+  down)
+    stop_ports
+    echo "Sandbox stopped."
+    ;;
+  *)
+    sed -n 2,13p "$0"
+    exit 2
+    ;;
+esac
