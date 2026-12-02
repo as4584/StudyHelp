@@ -430,8 +430,13 @@ export function WhiteboardButton({
       if (b && (!a || a === document.body || a === b)) b.focus();
     };
     target()?.focus();
-    const timers = [0, 50, 150, 400].map((ms) => window.setTimeout(back, ms));
-    return () => timers.forEach(clearTimeout);
+    // On a slow device the library can take seconds to finish; keep checking for a while.
+    const tick = window.setInterval(back, 100);
+    const stop = window.setTimeout(() => window.clearInterval(tick), 5000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(stop);
+    };
   }, [open]);
   return (
     <>
