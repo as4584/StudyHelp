@@ -203,3 +203,42 @@ async def test_daily_file_limit(
         assert (await client.post("/ai/extract", headers=s.h, content=pdf)).status_code == 200
     r = await client.post("/ai/extract", headers=s.h, content=pdf)
     assert r.status_code == 429
+
+
+async def test_my_questions_lists_only_my_chats_newest_first(
+    client: httpx.AsyncClient, make_user: UserFactory
+) -> None:
+    mine = await make_user("student")
+    other = await make_user("student")
+
+    async def ask(who, subject: str, question: str) -> str:  # type: ignore[no-untyped-def]
+        chat = (await client.post("/ai/chats", headers=who.h, json={"subject": subject})).json()
+        r = await client.post(
+            f"/ai/chats/{chat['id']}/messages", headers=who.h, json={"question": question}
+        )
+        assert r.status_code == 201
+        return str(chat["id"])
+
+    older = await ask(mine, "History", "Why did Rome fall?   " + chr(10) + "  Please explain")
+    newer = await ask(mine, "Math", "x" * 300)
+    await ask(other, "Chemistry", "What is a mole?")
+    await client.post("/ai/chats", headers=mine.h, json={"subject": "Empty"})  # never asked
+
+    r = await client.get("/ai/chats", headers=mine.h)
+    assert r.status_code == 200
+    rows = r.json()
+    assert [row["id"] for row in rows] == [newer, older]  # newest activity first; no empty chat
+    assert rows[1]["preview"] == "Why did Rome fall? Please explain"  # whitespace collapsed
+    assert rows[0]["preview"].endswith("…") and len(rows[0]["preview"]) == 140
+    assert rows[0]["questions"] == 1 and rows[0]["subject"] == "Math"
+    assert all(row["id"] != "" for row in rows) and len(rows) == 2  # nothing of the other student
+
+
+async def test_my_questions_needs_a_student_and_is_empty_for_a_new_one(
+    client: httpx.AsyncClient, make_user: UserFactory
+) -> None:
+    assert (await client.get("/ai/chats")).status_code == 401
+    tutor = await make_user("tutor")
+    assert (await client.get("/ai/chats", headers=tutor.h)).status_code == 403
+    new = await make_user("student")
+    assert (await client.get("/ai/chats", headers=new.h)).json() == []

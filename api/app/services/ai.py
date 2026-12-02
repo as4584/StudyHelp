@@ -87,6 +87,65 @@ async def create_chat(session: AsyncSession, user: CurrentUser, subject: str) ->
     return chat
 
 
+@dataclass(frozen=True)
+class ChatSummary:
+    id: uuid.UUID
+    subject: str
+    preview: str
+    questions: int
+    last_asked_at: datetime
+
+
+HISTORY_LIMIT = 50
+PREVIEW_CHARS = 140
+
+
+async def list_chats(session: AsyncSession, user: CurrentUser) -> list[ChatSummary]:
+    """The student's own conversations, newest activity first (a few queries, never per-chat)."""
+    stats = (
+        select(
+            AiMessage.chat_id.label("chat_id"),
+            func.count().label("questions"),
+            func.max(AiMessage.created_at).label("last_asked_at"),
+        )
+        .where(AiMessage.role == "user")
+        .group_by(AiMessage.chat_id)
+        .subquery()
+    )
+    rows = (
+        await session.execute(
+            select(AiChat, stats.c.questions, stats.c.last_asked_at)
+            .join(stats, stats.c.chat_id == AiChat.id)  # chats with no question yet are not history
+            .where(AiChat.user_id == user.id)
+            .order_by(stats.c.last_asked_at.desc())
+            .limit(HISTORY_LIMIT)
+        )
+    ).all()
+    if not rows:
+        return []
+    ranked = (
+        select(
+            AiMessage.chat_id.label("chat_id"),
+            AiMessage.content.label("content"),
+            func.row_number()
+            .over(partition_by=AiMessage.chat_id, order_by=AiMessage.created_at)
+            .label("n"),
+        )
+        .where(AiMessage.chat_id.in_([r[0].id for r in rows]), AiMessage.role == "user")
+        .subquery()
+    )
+    first = (
+        await session.execute(select(ranked.c.chat_id, ranked.c.content).where(ranked.c.n == 1))
+    ).all()
+    first_q = {cid: content for cid, content in first}
+    out: list[ChatSummary] = []
+    for chat, questions, last in rows:
+        text_ = " ".join(first_q.get(chat.id, "").split())
+        preview = text_ if len(text_) <= PREVIEW_CHARS else text_[: PREVIEW_CHARS - 1] + "…"
+        out.append(ChatSummary(chat.id, chat.subject, preview, questions, last))
+    return out
+
+
 async def chat_messages(
     session: AsyncSession, user: CurrentUser, chat_id: uuid.UUID
 ) -> list[AiMessage]:

@@ -491,6 +491,16 @@ class AiChatOut(ORM):
     subject: str
 
 
+class AiChatSummaryOut(BaseModel):
+    """One row of "My questions": what the student first asked, and when they last asked."""
+
+    id: uuid.UUID
+    subject: str
+    preview: str
+    questions: int
+    last_asked_at: datetime
+
+
 class AiQuotaOut(BaseModel):
     premium: bool
     period: Literal["day", "month"]
