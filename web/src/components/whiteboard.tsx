@@ -415,9 +415,15 @@ export function WhiteboardButton({
     }
     if (!wasOpen.current) return;
     wasOpen.current = false;
+    // The drawing library can still move focus while it tears down, so try again a few times, but
+    // only while focus has nowhere useful to be (never pull it off something the person chose).
+    const back = () => {
+      const a = document.activeElement;
+      if (!a || a === document.body || a === btn.current) btn.current?.focus();
+    };
     btn.current?.focus();
-    const raf = requestAnimationFrame(() => btn.current?.focus());
-    return () => cancelAnimationFrame(raf);
+    const timers = [0, 50, 150, 400].map((ms) => window.setTimeout(back, ms));
+    return () => timers.forEach(clearTimeout);
   }, [open]);
   return (
     <>
