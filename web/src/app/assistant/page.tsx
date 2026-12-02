@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUp, BookOpenText, CircleHelp, LifeBuoy, Lightbulb, Paperclip, PencilRuler, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
@@ -108,6 +109,22 @@ ${out.text}`
     [chatId, subject],
   );
 
+  // Reopen a past conversation from "My questions".
+  const reopened = useRef(false);
+  useEffect(() => {
+    const id = params.get("chat");
+    if (!me || !id || reopened.current) return;
+    reopened.current = true;
+    api<Msg[]>(`/ai/chats/${id}/messages`).then(
+      (history) => {
+        setChatId(id);
+        setSubject(params.get("subject") ?? "");
+        setMsgs(history);
+      },
+      () => router.replace("/assistant/history"),
+    );
+  }, [me, params, router]);
+
   useEffect(() => {
     const q = params.get("q");
     if (me && q && !started.current) {
@@ -149,6 +166,12 @@ ${out.text}`
           <div className="flex items-center gap-2 text-lavender">
             <Sparkles size={15} strokeWidth={1.9} aria-hidden />
             <span className="micro">AI tutor{subject ? ` · ${subject}` : ""}</span>
+            <Link
+              className="tap micro ml-auto text-white/80 underline-offset-4 hover:underline"
+              href="/assistant/history"
+            >
+              My questions
+            </Link>
           </div>
           <h1 className="mt-3 max-w-[22ch] font-serif text-[2.2rem] leading-[1.05] font-medium tracking-[-0.03em] sm:text-[3rem]">
             {asked === 0 ? "Think it through, out loud." : msgs.find((m) => m.role === "user")?.content}

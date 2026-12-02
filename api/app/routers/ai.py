@@ -9,6 +9,7 @@ from app.schemas.api import (
     AiAskIn,
     AiChatIn,
     AiChatOut,
+    AiChatSummaryOut,
     AiExtractOut,
     AiMessageOut,
     AiQuotaOut,
@@ -32,6 +33,21 @@ async def quota(student: StudentDep, session: SessionDep) -> AiQuotaOut:
         remaining=q.remaining,
         resets_at=q.resets_at,
     )
+
+
+@router.get("/chats", response_model=list[AiChatSummaryOut])
+async def list_chats(student: StudentDep, session: SessionDep) -> list[AiChatSummaryOut]:
+    """ "My questions": the student's own past conversations, newest first."""
+    return [
+        AiChatSummaryOut(
+            id=c.id,
+            subject=c.subject,
+            preview=c.preview,
+            questions=c.questions,
+            last_asked_at=c.last_asked_at,
+        )
+        for c in await ai.list_chats(session, student)
+    ]
 
 
 @router.post("/chats", response_model=AiChatOut, status_code=201)
