@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 7 * * *" # nightly: every mutation check, whatever changed
   workflow_dispatch:
 
 permissions:
@@ -35,10 +37,35 @@ jobs:
           path: artifacts/
           retention-days: 14
 
+  # Mutation testing guards the rules where money and identity are decided. On a pull request it
+  # runs only when that code (or the mutation list itself) changed; every merge to main, every
+  # night and every manual run still runs all of it, so nothing reaches a release unchecked.
+  changes:
+    name: which checks does this change need
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mutation: ${{ steps.pick.outputs.mutation }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "mutation=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" | tee changed.txt
+          if grep -Eq '^api/(app/(services/(payments|fees|policies|admin_users|marketplace|notifications|recordings|video|account|guardians|reviews)|routers/(payments|admin|recordings|video)|core|api|models|providers/payments)|alembic|tests/mutants\.toml|scripts/mutate\.py)' changed.txt; then
+            echo "mutation=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mutation=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Mutation testing ("every critical rule has a test that fails") was ~45 of the gate's 50 minutes;
   # four runners take every fourth mutant each.
   mutation:
     name: mutation (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.mutation == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -92,7 +119,7 @@ jobs:
     steps:
       - run: |
           echo "gate: ${{ needs.gate.result }}  e2e: ${{ needs.e2e.result }}  mutation: ${{ needs.mutation.result }}"
-          [ "${{ needs.gate.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ] && [ "${{ needs.mutation.result }}" = success ]
+          [ "${{ needs.gate.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ] && { [ "${{ needs.mutation.result }}" = success ] || [ "${{ needs.mutation.result }}" = skipped ]; }
 
   api-image:
     name: API image (build once + smoke)
