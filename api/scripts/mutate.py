@@ -9,8 +9,10 @@ mutant is reported SURVIVED only when the whole suite passes, exactly as before.
 
   uv run python scripts/mutate.py            # all mutants
   uv run python scripts/mutate.py video      # only mutants whose file path contains "video"
+  MUTATE_SHARD=2/4 uv run python scripts/mutate.py   # every 4th mutant, starting at the 2nd (CI)
 """
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -44,6 +46,11 @@ def main() -> int:
     only = sys.argv[1] if len(sys.argv) > 1 else ""
     spec = tomllib.loads((ROOT / "tests" / "mutants.toml").read_text(encoding="utf-8"))
     mutants = [m for m in spec["mutant"] if only in m["file"]]
+    shard = os.environ.get("MUTATE_SHARD", "")
+    if shard:  # "i/n": this runner takes every n-th mutant, so n runners cover all of them
+        i, n = (int(x) for x in shard.split("/"))
+        mutants = mutants[i - 1 :: n]
+        print(f"shard {i}/{n}: {len(mutants)} mutants")
     survivors = []
     for m in mutants:
         path = ROOT / m["file"]
