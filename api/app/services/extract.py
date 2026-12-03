@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError, ProviderError, TooMany
+from app.core.http import http_client
 from app.models.entities import AiUsage
 from app.observability.logging import event, request_id_var
 from app.providers.llm import GATEWAY_CONNECT_S
@@ -138,11 +139,10 @@ async def _vision(settings: Settings, image: bytes) -> str:
         ],
     }
     try:
-        async with httpx.AsyncClient(
+        async with http_client(
             base_url=settings.ollama_base_url.rstrip("/"),
             headers=headers,
             timeout=httpx.Timeout(settings.ocr_timeout_s, connect=GATEWAY_CONNECT_S),
-            trust_env=False,
         ) as client:
             resp = await client.post("/api/chat", json=body)
             resp.raise_for_status()

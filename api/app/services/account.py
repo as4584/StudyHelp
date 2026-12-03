@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import CurrentUser
 from app.core.config import get_settings
 from app.core.errors import Forbidden, InvalidState, ProviderError
+from app.core.http import http_client
 from app.models.entities import (
     Bid,
     GuardianLink,
@@ -200,7 +201,7 @@ async def delete_auth_user(user_id: uuid.UUID) -> None:
     s = get_settings()
     headers = {"apikey": s.supabase_secret_key, "Authorization": f"Bearer {s.supabase_secret_key}"}
     try:
-        async with httpx.AsyncClient(timeout=15, trust_env=False) as c:
+        async with http_client(timeout=15) as c:
             r = await c.request(
                 "DELETE",
                 f"{s.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}",

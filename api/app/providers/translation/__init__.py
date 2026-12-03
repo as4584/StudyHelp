@@ -6,6 +6,7 @@ from typing import Protocol
 import httpx
 
 from app.core.config import Settings, get_settings
+from app.core.http import http_client
 
 
 class TranslationError(Exception):
@@ -29,9 +30,7 @@ class DeepLProvider:
         if source:
             data["source_lang"] = source.upper()
         try:
-            async with httpx.AsyncClient(
-                timeout=self._s.translation_timeout_s, trust_env=False
-            ) as client:
+            async with http_client(timeout=self._s.translation_timeout_s) as client:
                 resp = await client.post(
                     self._s.deepl_api_url,
                     json=data,
@@ -54,9 +53,7 @@ class GoogleProvider:
         if source:
             params["source"] = source
         try:
-            async with httpx.AsyncClient(
-                timeout=self._s.translation_timeout_s, trust_env=False
-            ) as client:
+            async with http_client(timeout=self._s.translation_timeout_s) as client:
                 resp = await client.post(
                     "https://translation.googleapis.com/language/translate/v2",
                     params={"key": self._s.google_translate_api_key},

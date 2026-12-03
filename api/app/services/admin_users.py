@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import CurrentUser
 from app.core.config import get_settings
 from app.core.errors import Forbidden, InvalidState, NotFound, ProviderError, TooMany
+from app.core.http import http_client
 from app.models.entities import AuditLog, Payment, Profile, Task, Transfer, TutorProfile
 from app.services.audit import audit
 
@@ -34,7 +35,7 @@ class UserRow:
 
 
 def _client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=10, trust_env=False)
+    return http_client(timeout=10)
 
 
 def _headers() -> dict[str, str]:
