@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useRequireRole } from "@/components/auth";
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { GuardianAccess } from "@/components/guardian-access";
 import { NewPasswordForm } from "@/components/new-password-form";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -191,6 +192,7 @@ function DataSection({ email }: { email: string }) {
   const router = useRouter();
   const download = useAction();
   const del = useAction();
+  const bot = useBotCheck();
   const [confirm, setConfirm] = useState("");
   const [open, setOpen] = useState(false);
   return (
@@ -236,7 +238,11 @@ function DataSection({ email }: { email: string }) {
               void del.run(async () => {
                 if (confirm !== "DELETE") throw new Error("Type DELETE in capital letters to confirm.");
                 // A fresh sign-in proves it's really you; the server refuses stale sessions.
-                const { error } = await supabase().auth.signInWithPassword({ email, password });
+                const { error } = await supabase().auth.signInWithPassword({
+                  email,
+                  password,
+                  options: { captchaToken: await bot.take() },
+                });
                 if (error) throw new Error("That password isn't right.");
                 await api("/me", { method: "DELETE" });
                 await supabase().auth.signOut();
@@ -250,6 +256,7 @@ function DataSection({ email }: { email: string }) {
             <Field label="Type DELETE to confirm">
               <input className={inputCls} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </Field>
+            <BotCheck key={bot.key} action="delete-account" onToken={bot.onToken} />
             <ErrorText error={del.error} />
             <div className="flex gap-3">
               <Button type="submit" disabled={del.pending || confirm !== "DELETE"} loading={del.pending}>
