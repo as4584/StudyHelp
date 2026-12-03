@@ -13,10 +13,21 @@ for (const failure of ["chat", "message"] as const) {
       );
     }
     await page.goto("/assistant");
-    await page.getByLabel("Question", { exact: true }).fill(question);
+    const input = page.getByLabel("Question", { exact: true });
+    await input.fill(question);
+    // On WebKit the click can reach the form before the fill has committed to the
+    // controlled textarea: the required field then reads empty, native validation
+    // blocks the submit ("Fill out this field") and no request ever fires, so the
+    // error below can never appear. Wait for the value to be in the box, and for
+    // the submit's own request, before asserting on the failure state.
+    await expect(input).toHaveValue(question);
+    const submitted = page.waitForRequest(failure === "chat" ? "**/ai/chats" : "**/ai/chats/*/messages", {
+      timeout: 15_000,
+    });
     await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await submitted;
     await expect(page.getByText(failure === "chat" ? "Chat unavailable" : "Tutor unavailable")).toBeVisible();
-    await expect(page.getByLabel("Question", { exact: true })).toHaveValue(question);
+    await expect(input).toHaveValue(question);
     await page.context().close();
   });
 }
@@ -34,6 +45,7 @@ test("keeps a new draft alongside a failed question", async ({ browser, page: in
   await page.goto("/assistant");
   const input = page.getByLabel("Question", { exact: true });
   await input.fill("First question");
+  await expect(input).toHaveValue("First question");
   const request = page.waitForRequest("**/ai/chats/*/messages");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await request;
