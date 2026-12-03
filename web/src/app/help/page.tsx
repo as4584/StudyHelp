@@ -247,8 +247,8 @@ export default function HelpPage() {
           <p className="mt-3" data-testid="help-support-paragraph">
             Need help? For help with the website, your account, or a booking - or for any payment question or dispute -
             email us at <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>. We reply to every message. You can
-            also call us at <a href={`tel:${BUSINESS.tel}`}>{BUSINESS.phone}</a> and leave a voicemail with your name and
-            email address, and we&apos;ll get back to you.
+            also call us at <a href={`tel:${BUSINESS.tel}`}>{BUSINESS.phone}</a> and leave a voicemail with your name
+            and email address, and we&apos;ll get back to you.
           </p>
           <address className="mt-3 flex flex-col gap-1 not-italic" data-testid="help-contact">
             <a href={`mailto:${BUSINESS.email}`} className="break-all">
