@@ -29,7 +29,9 @@ class DeepLProvider:
         if source:
             data["source_lang"] = source.upper()
         try:
-            async with httpx.AsyncClient(timeout=self._s.translation_timeout_s) as client:
+            async with httpx.AsyncClient(
+                timeout=self._s.translation_timeout_s, trust_env=False
+            ) as client:
                 resp = await client.post(
                     self._s.deepl_api_url,
                     json=data,
@@ -52,7 +54,9 @@ class GoogleProvider:
         if source:
             params["source"] = source
         try:
-            async with httpx.AsyncClient(timeout=self._s.translation_timeout_s) as client:
+            async with httpx.AsyncClient(
+                timeout=self._s.translation_timeout_s, trust_env=False
+            ) as client:
                 resp = await client.post(
                     "https://translation.googleapis.com/language/translate/v2",
                     params={"key": self._s.google_translate_api_key},
