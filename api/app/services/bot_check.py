@@ -34,7 +34,7 @@ async def verify(token: str | None, remote_ip: str | None = None) -> None:
     if remote_ip:
         data["remoteip"] = remote_ip
     try:
-        async with httpx.AsyncClient(timeout=s.turnstile_timeout_s) as client:
+        async with httpx.AsyncClient(timeout=s.turnstile_timeout_s, trust_env=False) as client:
             resp = await client.post(s.turnstile_verify_url, data=data)
         body: dict[str, Any] = resp.json() if resp.status_code == 200 else {}
     except (httpx.HTTPError, ValueError) as exc:
