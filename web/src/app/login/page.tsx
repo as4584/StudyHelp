@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AuthFrame } from "@/components/auth-frame";
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { Button, ErrorText, Field, inputCls, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 export default function LoginPage() {
   const router = useRouter();
   const { pending, error, run } = useAction();
+  const bot = useBotCheck();
 
   return (
     <AuthFrame
@@ -45,14 +47,24 @@ export default function LoginPage() {
           const email = String(form.get("email") ?? "").trim();
           const password = String(form.get("password") ?? "");
           void run(async () => {
-            let { error } = await supabase().auth.signInWithPassword({ email, password });
+            // Supabase Auth verifies this single-use token itself once its captcha setting is on.
+            let { error } = await supabase().auth.signInWithPassword({
+              email,
+              password,
+              options: { captchaToken: await bot.take() },
+            });
             // Public demo accounts: if a visitor changed the password, put it back and retry once.
             if (error && email.trim().toLowerCase().endsWith("@demo.gsht")) {
               const restored = await api("/demo/restore-login", { body: { email } }).then(
                 () => true,
                 () => false,
               );
-              if (restored) ({ error } = await supabase().auth.signInWithPassword({ email, password }));
+              if (restored)
+                ({ error } = await supabase().auth.signInWithPassword({
+                  email,
+                  password,
+                  options: { captchaToken: await bot.take() },
+                }));
             }
             if (error) throw error;
             router.push("/dashboard");
@@ -70,6 +82,7 @@ export default function LoginPage() {
             Forgot password?
           </Link>
         </p>
+        <BotCheck key={bot.key} action="login" onToken={bot.onToken} />
         <ErrorText error={error} />
         <Button type="submit" disabled={pending} loading={pending} className="w-full">
           {pending ? "Signing in…" : "Sign in"}

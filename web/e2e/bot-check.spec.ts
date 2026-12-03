@@ -62,3 +62,17 @@ test("a refused bot check keeps you on the form with a fresh check", async ({ br
   expect(calls).toBe(2);
   await page.context().close();
 });
+
+test("sign-in sends the bot-check token to Supabase Auth", async ({ browser, page: initial }) => {
+  const vp = initial.viewportSize();
+  const page = await (await browser.newContext(vp ? { viewport: vp } : {})).newPage();
+  await page.goto("/login");
+  await expect(page.getByTestId("bot-check")).toBeVisible();
+  await page.getByLabel("Email").fill(`nobody-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("not-a-real-password");
+  const sent = page.waitForRequest((r) => r.url().includes("/auth/v1/token") && r.method() === "POST");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const body = (await sent).postDataJSON() as { gotrue_meta_security?: { captcha_token?: string } };
+  expect(body.gotrue_meta_security?.captcha_token).toBeTruthy();
+  await page.context().close();
+});
