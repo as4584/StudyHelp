@@ -6,7 +6,9 @@ import time
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
 import stripe
+from stripe._http_client import HTTPXClient, new_default_http_client
 
 from app.core.config import Settings
 from app.core.errors import ProviderError
@@ -16,12 +18,35 @@ from app.providers.payments.base import CheckoutSession, ConnectOnboarding
 log = logging.getLogger("stripe")
 
 
+class _HttpxNoProxyEnv:
+    """httpx facade for Stripe's HTTP client: the same factories, but the clients
+    ignore the host's proxy environment (trust_env=False), like every other
+    provider client in this codebase. Stripe builds its own httpx clients with
+    trust_env left at the default, which crashes client construction outright
+    on hosts whose NO_PROXY holds bracketed IPv6 entries (#72)."""
+
+    @staticmethod
+    def AsyncClient(**kwargs: Any) -> httpx.AsyncClient:
+        return httpx.AsyncClient(trust_env=False, **kwargs)
+
+    @staticmethod
+    def Client(**kwargs: Any) -> httpx.Client:
+        return httpx.Client(trust_env=False, **kwargs)
+
+
+def _stripe_client(api_key: str) -> stripe.StripeClient:
+    # Mirror StripeClient's own default wiring, but swap in an async fallback
+    # whose httpx clients do not read the host proxy environment (#72).
+    http_client = new_default_http_client(async_fallback_client=HTTPXClient(_lib=_HttpxNoProxyEnv))
+    return stripe.StripeClient(api_key, http_client=http_client)
+
+
 class StripeGateway:
     name = "stripe"
 
     def __init__(self, settings: Settings) -> None:
         self._s = settings
-        self._client = stripe.StripeClient(settings.stripe_secret_key)
+        self._client = _stripe_client(settings.stripe_secret_key)
 
     async def _call(self, op: str, fn: Any, *args: Any) -> Any:
         start = time.perf_counter()

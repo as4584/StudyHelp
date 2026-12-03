@@ -37,7 +37,7 @@ class SupabaseStorage:
     async def signed_upload(self, bucket: str, path: str) -> SignedUpload:
         url = f"{self._base}/object/upload/sign/{bucket}/{quote(path)}"
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
                 resp = await client.post(url, headers=self._headers)
         except httpx.HTTPError as exc:
             raise ProviderError(
@@ -52,7 +52,7 @@ class SupabaseStorage:
     async def signed_download(self, bucket: str, path: str, expires_in: int = 300) -> str:
         url = f"{self._base}/object/sign/{bucket}/{quote(path)}"
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
                 resp = await client.post(url, headers=self._headers, json={"expiresIn": expires_in})
         except httpx.HTTPError as exc:
             raise ProviderError(
@@ -70,7 +70,7 @@ class SupabaseStorage:
         if not paths:
             return
         try:
-            async with httpx.AsyncClient(timeout=20) as client:
+            async with httpx.AsyncClient(timeout=20, trust_env=False) as client:
                 resp = await client.request(
                     "DELETE",
                     f"{self._base}/object/{bucket}",
