@@ -431,8 +431,8 @@ export function Avatar({
   if (src) {
     // Own photo: a data URL; others: a signed, forever-cached API link. Lazy so a long
     // tutor list only fetches the photos on screen.
-    // eslint-disable-next-line @next/next/no-img-element -- tiny avatar, nothing to optimize
     return (
+      // eslint-disable-next-line @next/next/no-img-element -- avatars are inline data URLs (migration 0003) or signed API links; next/image can't optimize either
       <img
         src={src}
         alt=""
