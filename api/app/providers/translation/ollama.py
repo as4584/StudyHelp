@@ -19,6 +19,7 @@ from collections import Counter
 import httpx
 
 from app.core.config import Settings
+from app.core.http import http_client
 from app.providers.translation import TranslationError
 from app.providers.translation.languages import ANY_NON_LATIN, LANGUAGES, SCRIPT_RE, SCRIPTS
 
@@ -175,12 +176,11 @@ class OllamaTranslationProvider:
             if settings.ollama_api_key
             else {}
         )
-        self._client = httpx.AsyncClient(
+        self._client = http_client(
             base_url=settings.ollama_base_url.rstrip("/"),
             headers=headers,
             timeout=settings.translation_timeout_s,
             transport=transport,
-            trust_env=False,
         )
         self._model = settings.translation_ollama_model
 
