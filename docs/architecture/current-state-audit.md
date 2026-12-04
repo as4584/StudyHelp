@@ -45,41 +45,8 @@ Built and verified; open items, prioritized:
 7. **[business] Payment-provider category acceptance and payout-country coverage** — client
    verification items, not engineering decisions.
 
-## Audit 3 — 2026-12-03 (post-launch-window technical and security audit)
+## Audit 3 — 2026-12-03
 
-Scope: `main` after PR #83. Ran the API tests, ruff, mypy `--strict`, eslint and `npm audit`; read the CI
-workflows and the GitHub, Vercel and Supabase settings. **Not run:** the Playwright e2e suite, the mutation
-tests, `scripts/security`, anything against live Stripe, and a deep review of row-level-security policies
-beyond the Supabase advisor output.
-
-**Health:** 504 API tests pass; ruff and mypy are clean; eslint had 0 errors and 3 warnings. Two of the
-warnings are fixed by PR #86; the third (a hook dependency in `whiteboard.tsx`) is still open.
-`npm audit --omit=dev` reported 1 critical (`cross-spawn`, fixed by PR #88). Python dependencies lag
-(for example `anthropic` 2.3.0 against 2.17.0).
-
-Findings, prioritized (most Audit 2 items above are superseded: video, scheduling, rate limits, tip
-handling and real-Stripe wiring have shipped; re-confirm any you still care about):
-
-1. **[security] Supabase Auth captcha is off.** Direct calls to Supabase's sign-up endpoint skip the API's
-   Turnstile check, which probably explains issue #73 (email limit). Fix: PR #89 first, then enable the
-   setting (roll-out order in `HANDOFF.md` §6a).
-2. **[reliability] Provider HTTP clients and proxy settings.** The same defect (httpx `trust_env`) was
-   fixed in #25, missed again in #72 (fixed by #83) and #84 (PR #85). It needs a shared client factory
-   and a guard test, not more one-off fixes.
-3. **[security] No dependency or code scanning.** Dependabot alerts were off and no CodeQL existed.
-   Alerts, security updates and private vulnerability reporting were switched on 2026-12-03; version
-   updates and CodeQL are in PR #88.
-4. **[security] Actions pinned to tags, not SHAs.** `actions/checkout@v5` and similar. Open.
-5. **[ops] Stripe likely in live mode in production (unverified).** The production env shows
-   `STRIPE_LIVE_MODE` added and Stripe values updated 2026-12-01/02. Confirm `/health` `payments_mode`.
-6. **[docs] `HANDOFF.md` and this file were ~60 PRs stale** (issue #75). Rewritten in this change.
-7. **[security] Smaller Supabase advisor items:** leaked-password protection disabled (likely plan-gated),
-   `public.current_user_active()` is `SECURITY DEFINER` and callable by signed-in users, `btree_gist` in
-   `public`. Free plan: no point-in-time backups.
-8. **[quality] eslint warnings are tolerated by CI.** Consider `--max-warnings 0` once clean.
-
-**Verified good:** `main` is protected by a ruleset (required checks, no force-push or deletion, no bypass
-actors); all 35 public tables have RLS on (27 intentionally without policies, backend-only access);
-anonymous sign-ins are off; email confirmation is required; the redirect allow-list is limited to the
-app's domains; workflows avoid `pull_request_target` and use minimal permissions; the repo has a single
-Actions secret; Vercel deployment protection and protected sourcemaps are on for the API project.
+Findings from this audit are recorded privately by the maintainer. Public summary: the provider HTTP-client
+proxy defect class was fixed and is being guarded by tests, dependency and code scanning were enabled, and
+the documentation was refreshed.

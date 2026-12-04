@@ -32,15 +32,13 @@ in a private file outside git (ask Alex for `gsht-private-notes.md`). Never comm
 |---|---|---|
 | Web | https://studyhelp-web.vercel.app (also served on the client's domain, **(unverified)** which hostnames are attached) | Vercel team `studyhelp`, project `studyhelp-web` |
 | API | https://studyhelp-api.vercel.app (`/health`, `/ready`) | project `studyhelp-api`, Python serverless |
-| Database/Auth | Supabase project `yofnnebtdkvsdswuueom` ("studyhelp-demo") | Free plan org; API connects as role `studyhelp_api` via the pooler |
+| Database/Auth | Supabase (managed Postgres, Auth, Storage) | Project details are in the maintainer's private notes |
 | Video (LiveKit) | `wss://rtc.lexmakesit.com`, TURN `turn.lexmakesit.com` | **Self-hosted on Alex's home PC.** See §5 |
 | Scheduled jobs | GitHub Actions: `notifications-cron` (every 5 min), `keep-alive` (every 2 days) | Both call the API; the cron needs the `CRON_SECRET` repo secret |
 
-**Payments are probably live in production (unverified).** On 2026-12-01/02 the production API project
-had `STRIPE_LIVE_MODE` added and its Stripe key, webhook secret and price id updated (seen as names and
-"updated" dates in the Vercel dashboard; values were never read). `GET /health` reports
-`providers.payments_mode` (`demo` / `test` / `live`); check it before assuming anything. Treat every
-change as one that can touch real money. See [docs/go-live-stripe.md](docs/go-live-stripe.md).
+**Payments:** `GET /health` reports `providers.payments_mode` (`demo` / `test` / `live`); check it before
+assuming anything. Treat every change as one that can touch real money. See
+[docs/go-live-stripe.md](docs/go-live-stripe.md).
 
 **Deploys:**
 - Both Vercel projects are deployed **from the CLI, not from git**:
@@ -83,8 +81,8 @@ Open PRs when this was written (check `gh pr list`; some may have merged since):
 | #85 | LiveKit client ignores host proxy env (issue #84) | Same defect class as #72 |
 | #86 | Lint: unused eslint-disable in `ui.tsx` (issue #77) | |
 | #87 | Per-route page titles and the client's support paragraph on `/help` (issues #76, #74) | |
-| #88 | Security: `dependabot.yml`, CodeQL workflow, `npm audit fix` for the critical `cross-spawn` advisory | See §6a |
-| #89 | Auth: send the bot-check token on sign-in and account-delete re-auth | Prerequisite for Supabase captcha, see §6a |
+| #88 | Security: `dependabot.yml`, CodeQL workflow, `npm audit fix` for the critical `cross-spawn` advisory | |
+| #89 | Auth: send the bot-check token on sign-in and account-delete re-auth | |
 
 Open issues: #73 (hosted sign-up hits Supabase's built-in email limit), #74/#76/#77/#84 (fixed by the PRs
 above once merged), #75 (this rewrite).
@@ -99,10 +97,8 @@ Things that still matter from it:
   (`scripts/check`) or the sandbox (`scripts/sandbox up`, see [docs/sandbox.md](docs/sandbox.md)).
 - **Reseeding the hosted DB** (`api/scripts/seed.py --reset`) is destructive and needs Alex's OK.
   There is also a test-data purge script (#36).
-- **Sign-up email limit (issue #73) is still open.** Supabase's built-in email sends only about 2 emails
-  per hour. The API project has `SMTP_*` variables for the app's own mail, but whether Supabase Auth's
-  confirmation mail uses custom SMTP is **(unverified)**. Check Auth > Emails in the Supabase dashboard.
-  Don't touch the client's mail records (§7); use a sender he approves.
+- **Sign-up email limit (issue #73) is still open.** Details are in the maintainer's private notes. Don't touch
+  the client's mail records (§7); use a sender he approves.
 
 ## 5. Video server (self-hosted) — how it works
 
@@ -128,65 +124,16 @@ firewall change, with undo steps: [docs/ops/edge-changes.md](docs/ops/edge-chang
   - Docker Desktop hides client IPs: everyone appears as `172.25.0.1`. Per-IP rate limits and bans are
     therefore impossible at the edge. Fix idea: move the edge into WSL Docker with mirrored networking.
   - Capacity is about **4 simultaneous 1:1 calls** (~32 Mbps home upload).
-  - If the PC is off, video is down. This is a single point of failure.
+  - Video availability depends on its host machine (see the private notes).
 - **Proof test:** `PROOF_EDGE=1 scripts/video-proof` (local API + web against the public edge).
 
-## 6. Secrets — where they live (names only)
+## 6. Secrets and security
 
 - **Doppler** is the secrets manager. Its CLI is broken on Alex's PC, so use the REST API
   `https://api.doppler.com/v3/configs/config/secrets`. Report key names only.
-- **Vercel env** (`studyhelp-api`, production), names seen on 2026-12-03: `STRIPE_LIVE_MODE`,
-  `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PREMIUM_PRICE_ID`, `PAYMENTS_PROVIDER`,
-  `WEB_BASE_URL`, `CORS_ORIGINS`, `SMTP_HOST/PORT/USER/PASSWORD/FROM/REPLY_TO`, `CRON_SECRET`,
-  `ENVIRONMENT`, `TURNSTILE_SECRET_KEY`, `LLM_PROVIDER`, `OLLAMA_MODEL`, `TRANSLATION_OLLAMA_MODEL`,
-  `OCR_OLLAMA_MODEL`, `OCR_TIMEOUT_S`, plus older ones (database URL, Supabase keys, LiveKit, video flags)
-  further down the list that were not re-read.
-- **GitHub repo secrets:** only `CRON_SECRET`.
-- **Stripe:** the config refuses live keys unless `STRIPE_LIVE_MODE=true` in `ENVIRONMENT=production`
-  with a price id set. Only Alex sets that switch.
 - **No paid API keys for AI** (Alex's rule). The free LLM is self-hosted Ollama via `LLM_PROVIDER=ollama`.
-
-### 6a. Security posture (checked 2026-12-03)
-
-GitHub (`as4584/StudyHelp`, public):
-- **On:** secret scanning, push protection, the "Protect main" ruleset (above), default workflow
-  permissions read-only, fork-PR workflow approval for **all external contributors**, Dependabot alerts,
-  Dependabot security updates, private vulnerability reporting, auto-delete of merged branches.
-- **Workflows:** none use `pull_request_target`; `notifications-cron` and `keep-alive` declare
-  `permissions: {}`; `ci.yml` declares `contents: read`. Third-party actions are pinned to major tags,
-  **not commit SHAs** (open item).
-- **Pending in PR #88:** `.github/dependabot.yml` (weekly grouped updates for npm, uv, Actions, Docker)
-  and `.github/workflows/codeql.yml` (Python + TypeScript, `security-extended`). Do not also enable
-  CodeQL "default setup" in settings; it conflicts with the workflow. After #88 has run, consider
-  adding CodeQL as a required check in the ruleset.
-
-Supabase (`studyhelp-demo`), from the security advisor and dashboard:
-- All 35 `public` tables have row-level security enabled. 27 have **no policies on purpose**: only the
-  backend (service role) reads and writes them, so anonymous and signed-in browser roles get nothing.
-- Anonymous sign-ins and manual linking are off; email confirmation is required; the redirect allow-list
-  holds only the app's own domains.
-- **Captcha protection is OFF** in Supabase Auth. The API checks Turnstile at sign-up, but the public
-  Supabase auth endpoint can be called directly, skipping that check. This is the likely cause of the
-  email-limit problem in issue #73.
-- **Roll-out plan for captcha (do in this order):**
-  1. Merge PR #89 (adds the token to sign-in and delete-account re-auth; sign-up and reset already sent
-     it) and deploy `web`. Enabling the setting first would lock everyone out of sign-in.
-  2. In Supabase: Auth > Attack Protection > Captcha, provider Turnstile, paste the Turnstile **secret**
-     (the same widget as the site key; Alex pastes it, nobody commits it).
-  3. Confirm in Cloudflare that the widget's allowed domains cover the Vercel and client hostnames.
-  4. Test sign-up, sign-in, password reset and account deletion on the live site.
-  The site key currently served by production is a real key (starts `0x4`), not Cloudflare's test key.
-- Other advisor items: leaked-password protection is disabled (likely plan-gated on Free);
-  `public.current_user_active()` is a `SECURITY DEFINER` function callable by signed-in users (check
-  whether that is intended); the `btree_gist` extension sits in `public`.
-- The Supabase org is on the **Free** plan (no point-in-time backups; projects can pause). Two unrelated
-  projects in the org are inactive.
-
-Vercel (`studyhelp-api`): Vercel Authentication is on for deployments, sourcemaps are protected, and there
-are no shareable links or bypass secrets. The `studyhelp-web` project's settings were **not** reviewed.
-
-Not reviewed: Stripe dashboard (webhook endpoints, key restrictions), Cloudflare account settings,
-Supabase Auth rate limits and email templates, storage bucket policies beyond the advisor output.
+- **This repo is public.** Security findings, hardening plans, project and account identifiers and
+  client details live in the maintainer's private notes, never here, in issues, or in PRs.
 
 ## 7. Hard rules (from Alex and the delivery directive)
 
@@ -230,18 +177,11 @@ check. Prettier is part of the gate: format edited web files before pushing.
 
 ## 9. Next steps (priority order)
 
-1. Merge the open PRs above in green-CI order (#85, #86, #87, #89, then #88; #82 when green).
-2. Roll out Supabase captcha (§6a). Then re-check issue #73 (does sign-up still hit the email limit?).
-3. Settle sign-up email: custom SMTP for Supabase Auth on a sender the client approves.
-4. Stop the proxy-defect class for good: one shared HTTP-client factory plus a test that fails on any
-   direct `httpx.AsyncClient(` outside it, and a test run with `NO_PROXY="[::1]"`.
-5. Tighten GitHub further: pin Actions to commit SHAs and require SHA pinning; require CodeQL in the
-   ruleset; add `--max-warnings 0` for eslint and an `npm audit` step to CI.
-6. Review the Supabase advisor warnings (§6a) and the `studyhelp-web` Vercel project settings.
-7. Confirm production payment mode and run one real end-to-end payment check with Alex present.
-8. Re-test the whole loop by hand on two devices: post → bid → hire → pay → chat → deliver → release →
+1. Merge open PRs in green-CI order (#82 when green).
+2. Keep security and operations items in the private notes; ask Alex for them.
+3. Confirm production payment mode (`GET /health`) and run one real end-to-end payment check with Alex present.
+4. Re-test the whole loop by hand on two devices: post → bid → hire → pay → chat → deliver → release →
    review → tip, plus a video call, recording, and a guardian view.
-9. Longer term: video is a single home PC (§5); the database is on the Free plan.
 
 ## 10. Prompt to give the next AI (copy-paste)
 
