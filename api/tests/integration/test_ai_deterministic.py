@@ -2,6 +2,7 @@
 
 import json
 import zlib
+from urllib.parse import urlparse
 
 import httpx
 import pytest
@@ -126,7 +127,7 @@ async def test_photos_and_scans_go_to_the_vision_model(
     real_post = httpx.AsyncClient.post
 
     async def fake_post(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
-        if str(self.base_url).startswith("http://api.test"):
+        if urlparse(str(self.base_url)).hostname == "api.test":
             return await real_post(self, url, **kw)  # type: ignore[arg-type]
         sent.append(kw["json"])  # type: ignore[arg-type]
         return httpx.Response(
