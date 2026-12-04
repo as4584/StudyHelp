@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import Any, Literal, Protocol, cast
 
 from app.core.config import Settings, get_settings
+from app.core.http import http_client
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,7 @@ async def gateway_status(settings: Settings) -> str:
         {"Authorization": f"Bearer {settings.ollama_api_key}"} if settings.ollama_api_key else {}
     )
     try:
-        async with httpx.AsyncClient(timeout=3.0, trust_env=False) as client:
+        async with http_client(timeout=3.0) as client:
             resp = await client.get(f"{base}/api/tags", headers=headers)
         status = "ok" if resp.status_code < 500 else "unreachable"
     except httpx.HTTPError:
@@ -145,12 +146,11 @@ class OllamaProvider:
             if settings.ollama_api_key
             else {}
         )
-        self._client = httpx.AsyncClient(
+        self._client = http_client(
             base_url=settings.ollama_base_url.rstrip("/"),
             headers=headers,
             # A gateway that is off fails in seconds; only a real answer may take long.
             timeout=httpx.Timeout(settings.ollama_timeout_s, connect=GATEWAY_CONNECT_S),
-            trust_env=False,  # a model endpoint never goes through host proxies
         )
         self._model = settings.ollama_model
         self._errors: tuple[type[Exception], ...] = (httpx.HTTPError, ValueError, KeyError)

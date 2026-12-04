@@ -15,6 +15,7 @@ import httpx
 import jwt
 
 from app.core.config import Settings, get_settings
+from app.core.http import http_client
 
 # What a tutoring participant may publish: their camera, mic and a screen share (with its audio).
 PUBLISH_SOURCES = ["camera", "microphone", "screen_share", "screen_share_audio"]
@@ -176,9 +177,7 @@ class LiveKitProvider:
         )
         url = f"{self._s.livekit_url.rstrip('/')}/twirp/livekit.{method}"
         try:
-            async with httpx.AsyncClient(
-                timeout=10.0, transport=self._transport, trust_env=False
-            ) as client:
+            async with http_client(timeout=10.0, transport=self._transport) as client:
                 resp = await client.post(
                     url, json=body, headers={"Authorization": f"Bearer {admin}"}
                 )

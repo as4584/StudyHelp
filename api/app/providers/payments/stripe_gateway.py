@@ -12,6 +12,7 @@ from stripe._http_client import HTTPXClient, new_default_http_client
 
 from app.core.config import Settings
 from app.core.errors import ProviderError
+from app.core.http import http_client, sync_http_client
 from app.observability.logging import event
 from app.providers.payments.base import CheckoutSession, ConnectOnboarding
 
@@ -27,11 +28,11 @@ class _HttpxNoProxyEnv:
 
     @staticmethod
     def AsyncClient(**kwargs: Any) -> httpx.AsyncClient:
-        return httpx.AsyncClient(trust_env=False, **kwargs)
+        return http_client(**kwargs)
 
     @staticmethod
     def Client(**kwargs: Any) -> httpx.Client:
-        return httpx.Client(trust_env=False, **kwargs)
+        return sync_http_client(**kwargs)
 
 
 def _stripe_client(api_key: str) -> stripe.StripeClient:

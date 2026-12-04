@@ -6,6 +6,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.core.errors import NotFound
+from app.core.http import http_client
 
 DEMO_PASSWORD = "demo-password-123"  # noqa: S105 - published demo credential, demo only
 DEMO_EMAILS = frozenset(
@@ -27,7 +28,7 @@ async def restore_demo_password(email: str, client: httpx.AsyncClient | None = N
     headers = {"apikey": s.supabase_secret_key, "Authorization": f"Bearer {s.supabase_secret_key}"}
     base = f"{s.supabase_url.rstrip('/')}/auth/v1/admin/users"
     own = client is None
-    c = client or httpx.AsyncClient(timeout=10, trust_env=False)
+    c = client or http_client(timeout=10)
     try:
         page = await c.get(base, headers=headers, params={"per_page": 1000})
         page.raise_for_status()
