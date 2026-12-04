@@ -176,7 +176,9 @@ class LiveKitProvider:
         )
         url = f"{self._s.livekit_url.rstrip('/')}/twirp/livekit.{method}"
         try:
-            async with httpx.AsyncClient(timeout=10.0, transport=self._transport) as client:
+            async with httpx.AsyncClient(
+                timeout=10.0, transport=self._transport, trust_env=False
+            ) as client:
                 resp = await client.post(
                     url, json=body, headers={"Authorization": f"Bearer {admin}"}
                 )
