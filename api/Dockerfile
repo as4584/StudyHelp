@@ -1,6 +1,6 @@
 # Production image for the FastAPI backend. Build once per commit; the same image is
 # smoke-tested in CI and deployed. GIT_SHA is baked in so /health identifies the release.
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.11.23 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -10,7 +10,7 @@ COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ARG GIT_SHA=unknown
 ARG VERSION=0.1.0
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 GIT_SHA=$GIT_SHA VERSION=$VERSION
