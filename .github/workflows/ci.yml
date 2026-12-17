@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # secret scan covers full history
       - uses: ./.github/actions/stack
@@ -31,7 +31,7 @@ jobs:
         run: CHECK_PART=static scripts/check
       - name: Keep diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: diagnostics-gate-${{ github.run_id }}
           path: artifacts/
@@ -47,7 +47,7 @@ jobs:
     outputs:
       mutation: ${{ steps.pick.outputs.mutation }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
       - id: pick
@@ -73,7 +73,7 @@ jobs:
       matrix:
         shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/stack
       - name: Mutants (this runner's quarter)
         working-directory: api
@@ -95,7 +95,7 @@ jobs:
           - { label: "iphone 2/3", project: iphone, shard: "2/3" }
           - { label: "iphone 3/3", project: iphone, shard: "3/3" }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/stack
         with:
           browsers: "true"
@@ -103,7 +103,7 @@ jobs:
         run: CHECK_PART=e2e CHECK_PROJECT=${{ matrix.project }} CHECK_SHARD=${{ matrix.shard }} scripts/check
       - name: Keep diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: diagnostics-e2e-${{ strategy.job-index }}-${{ github.run_id }}
           path: artifacts/
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Build release image
         run: docker build --build-arg GIT_SHA=${{ github.sha }} -t gsht-api:${{ github.sha }} api
       - name: Smoke-test the built image (identity + no fakes in production config)

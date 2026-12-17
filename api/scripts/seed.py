@@ -224,7 +224,7 @@ async def main(reset: bool) -> None:
         await seed_reviews_and_badges(db, ids)
         await db.commit()
     await reset_engine()
-    print(f"password for all demo accounts: {DEMO_PASSWORD}")
+    print("demo accounts share one password: DEMO_PASSWORD in this file (demo/local only)")
 
 
 if __name__ == "__main__":
